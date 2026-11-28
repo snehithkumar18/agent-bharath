@@ -4,1006 +4,999 @@ import {
   MicOff,
   PhoneCall,
   PhoneOff,
-  ShieldAlert,
   ShieldCheck,
-  Lock,
   Sparkles,
-  Flame,
   Clock,
   Play,
   Pause,
   Send,
-  Building2,
-  Stethoscope,
-  GraduationCap,
-  Wrench,
-  CheckCircle2,
-  MapPin,
-  Phone,
   ArrowRight,
-  ArrowLeft,
   Volume2,
   Bot,
   RotateCcw,
   Languages,
-  Check
+  CheckCircle2,
+  Loader2,
+  Phone,
+  AlertCircle,
+  MessageSquare,
 } from 'lucide-react';
+
+const API_BASE = 'http://localhost:8000';
 
 interface IndianLanguage {
   id: string;
   name: string;
   nativeName: string;
   code: string;
-  greeting: string;
-  acknowledgement: string;
-  pricingQuestion: string;
-  policyQuestion: string;
-  actionQuestion: string;
-  completionMessage: string;
-  flag: string;
+  createLabel: string;
 }
 
 const ALL_INDIAN_LANGUAGES: IndianLanguage[] = [
-  {
-    id: 'hi',
-    name: 'Hindi',
-    nativeName: 'हिंदी',
-    code: 'hi-IN',
-    greeting: 'Namaste ji! AgentBharat me aapka swagat hai. Main aapka AI business companion hoon. Mujhe apne business ke baare me batayein — aap kya kaam karte hain aur aapka business kahan par hai?',
-    acknowledgement: 'Bahut badhiya! Maine aapka business identity aur services note kar li hain.',
-    pricingQuestion: 'Aapka minimum price floor kitna hai? Agar koi customer bargaining kare toh minimum rate kya hona chahiye jiske neeche concession strictly nahi dena?',
-    policyQuestion: 'Aise kaunse customers ya requirements hain jinhe strictly mana karna hai? Kaisi deals aapke policy rules ke khilaf hain?',
-    actionQuestion: 'Call ke baad customer ke liye kya primary action schedule karna hai? Site visit, clinic appointment, ya quotation bhejna?',
-    completionMessage: 'Shabash! Aapke business ke saare zaroori niyam aur guardrails maine lock kar diye hain. Ab aapka custom voice agent tayar hai. Aaiye ise live call par test karein!',
-    flag: '🇮🇳',
-  },
-  {
-    id: 'te',
-    name: 'Telugu',
-    nativeName: 'తెలుగు',
-    code: 'te-IN',
-    greeting: 'Namaskaram andi! AgentBharat ki swagatham. Nenu mee AI business companion ni. Mee business gurinchi cheppandi — meeru emi business chestunnaru mariyu ekkada untundi?',
-    acknowledgement: 'Chala baagundi! Mee business details note chesukunnanu.',
-    pricingQuestion: 'Mee business lo minimum price floor entha? Customer discount adigina, deniki kindha asalu concession ivvakudadhu?',
-    policyQuestion: 'Etuwanti customers leka requirements ni strictly reject cheyali? Ee dealbreakers ni agent eppudu oppukokudadhu?',
-    actionQuestion: 'Customer call mugisaka emi schedule cheyali? Site visit, appointment, leka WhatsApp quotation aa?',
-    completionMessage: 'Dhanyavaadalu! Mee business rules mariyu locked guardrails tayarayyayi. Mee custom voice agent ippudu live test cheyadaniki ready ga undi!',
-    flag: '🇮🇳',
-  },
-  {
-    id: 'ta',
-    name: 'Tamil',
-    nativeName: 'தமிழ்',
-    code: 'ta-IN',
-    greeting: 'Vanakkam! AgentBharat-kku ungalai anbudan varaverkirom. Naan ungal AI business thozhan. Ungal business patri sollungal — neengal enna seigireergal?',
-    acknowledgement: 'Migavum nandraga ullathu! Ungal sevai vivarangalai kurithu kondaen.',
-    pricingQuestion: 'Ungaludaya kuraaindha patcha vilai (minimum price floor) enna? Endha vilai-kku keezh discount thara koodaadhu?',
-    policyQuestion: 'Endha maadhiriyaana customers-ai strictly thavirkka vendum? Ungal policy niyamangal enna?',
-    actionQuestion: 'Call mudindhadhum customer-kku enna seiya vendum? Neril sandhippu, appointment alladhu WhatsApp thagaval aa?',
-    completionMessage: 'Arumai! Ungal business niyamangal anaithum paadhukaappaga pathivu seiyappattana. Ungal voice agent ippodhu test seiya thayaaraaga ulladhu!',
-    flag: '🇮🇳',
-  },
-  {
-    id: 'kn',
-    name: 'Kannada',
-    nativeName: 'ಕನ್ನಡ',
-    code: 'kn-IN',
-    greeting: 'Namaskara! AgentBharat-ge swagatha. Naanu nimma AI business sahayaka. Nimma business bagge thilisi — neevu enu kelsa madthira mathu ellide?',
-    acknowledgement: 'Thumbaa chennagide! Nimma vyavahara vivaragala note madikondiddene.',
-    pricingQuestion: 'Nimma kadime darada niyamavenu? Yavude karanakku yava ratiginta kadime concession kodabaradu?',
-    policyQuestion: 'Yavudhe tharhada customers-na strictly beda anbeku? Nimma mukhyavada rules yavuva?',
-    actionQuestion: 'Call mugida mele customer-ge enu schedule madbeku? Visit, token appointment athava rate card aa?',
-    completionMessage: 'Dhanyavadagalu! Nimma ella niyamagalu lock aagive. Nimma custom AI voice agent iga live call-ge ready aagide!',
-    flag: '🇮🇳',
-  },
-  {
-    id: 'mr',
-    name: 'Marathi',
-    nativeName: 'मराठी',
-    code: 'mr-IN',
-    greeting: 'Namaskar! AgentBharat madhye aple manapasun swagat ahe. Mi tumcha AI business companion ahe. Tumchya business baddal sanga — tumhi kay vyavasay karta?',
-    acknowledgement: 'Khup chaan! Mi tumchya business chi mahiti nondavli ahe.',
-    pricingQuestion: 'Tumchi minimum price floor kiti ahe? Customer ne bargain kela tari kontya kimmatichya khali concession dyayche nahi?',
-    policyQuestion: 'Kashya prakarchya customers na strictly reject karayche ahe? Konte niyam todle jau naye?',
-    actionQuestion: 'Call samplyavar customer sathi kay schedule karayche? Site visit, appointment ki quotation?',
-    completionMessage: 'Uttam! Tumchya business che sarva niyam locked jhale ahet. Aata tumcha voice agent test karnyasaathi tayar ahe!',
-    flag: '🇮🇳',
-  },
-  {
-    id: 'bn',
-    name: 'Bengali',
-    nativeName: 'বাংলা',
-    code: 'bn-IN',
-    greeting: 'Nomoshkar! AgentBharat-e apnake shagoto. Ami apnar AI business companion. Apnar business shomporke amake bolun — apni ki kaaj koren?',
-    acknowledgement: 'Khub bhalo! Ami apnar business er tottho note korechi.',
-    pricingQuestion: 'Apnar shorbonimno price floor koto? Jar niche kono bhabei concession dewa jabe na?',
-    policyQuestion: 'Kemon customers ba requests ke strictly reject korte hobe? Apnar policy rules ki?',
-    actionQuestion: 'Call sheshe customer er jonno ki schedule korte hobe? Site visit, appointment naki quotation?',
-    completionMessage: 'Shundor! Apnar shob business rules compile hoye geche. Apnar custom voice agent ekhon call e test korar jonno ready!',
-    flag: '🇮🇳',
-  },
-  {
-    id: 'gu',
-    name: 'Gujarati',
-    nativeName: 'ગુજરાતી',
-    code: 'gu-IN',
-    greeting: 'Namaste! AgentBharat ma aapnu hardik swagat chhe. Hu tamaro AI business companion chhu. Tamara business vishe mane janavo — tame shu kaam karo chho?',
-    acknowledgement: 'Khub saras! Tamara business ni vigato note thai gai chhe.',
-    pricingQuestion: 'Tamari minimum price floor ketli chhe? Customer bargain kare to pan keti rakam thi niche discount nathi aapvano?',
-    policyQuestion: 'Keva customers ne strictly reject karvana chhe? Tamara mukhy niyam shu chhe?',
-    actionQuestion: 'Call pachi customer mate shu schedule karvu chhe? Site visit, appointment ke rate card?',
-    completionMessage: 'Aabhar! Tamara business na badha rules lock thai gaya chhe. Tamaro custom voice agent live call test mate ready chhe!',
-    flag: '🇮🇳',
-  },
-  {
-    id: 'ml',
-    name: 'Malayalam',
-    nativeName: 'മലയാളം',
-    code: 'ml-IN',
-    greeting: 'Namaskaram! AgentBharat-ilekku swagatham. Njan ningalude AI business sahayi aanu. Ningalude businessine kurichu parayoo — enthanu ningalude sthapanam?',
-    acknowledgement: 'Valare nallathu! Ningalude business vivarangal njan rekhapekkuthu.',
-    pricingQuestion: 'Ningalude ettavum kuraഞ്ഞ price floor ethanu? Ethu vilakkuthazhe discount nalkaruthu?',
-    policyQuestion: 'Ethu tharam aalukale aanu strictly reject cheyyendathu? Ningalude niyamangal enthellam?',
-    actionQuestion: 'Callinu sesham customerkkayi enthanu schedule cheyyendathu? Site visit, appointment atho quote?',
-    completionMessage: 'Nanni! Ningalude business niyamangal lock cheythittundu. Ningalude voice agent live testing-nu thayyaraanu!',
-    flag: '🇮🇳',
-  },
-  {
-    id: 'pa',
-    name: 'Punjabi',
-    nativeName: 'ਪੰਜਾਬੀ',
-    code: 'pa-IN',
-    greeting: 'Sat Sri Akal ji! AgentBharat vich tuhada swagat hai. Main tuhada AI business saathi haan. Apne business baare dasso — tussi ki kamm karde ho?',
-    acknowledgement: 'Bohot vadiya! Main tuhade business de details note kar laye ne.',
-    pricingQuestion: 'Tuhada minimum price floor kinna hai? Customer jina vi bargain kare, kis rate to thalle discount bilkul nahi dena?',
-    policyQuestion: 'Kiven de customers nu strictly reject karna hai? Tuhade business de ki niyam ne?',
-    actionQuestion: 'Call khatam hon te customer vaste ki schedule karna hai? Site visit, appointment ya bill quote?',
-    completionMessage: 'Vadiya! Tuhade business de saare niyam locked ho gaye ne. Tuhada voice agent live test vaste bilkul ready hai!',
-    flag: '🇮🇳',
-  },
-  {
-    id: 'en',
-    name: 'English (India)',
-    nativeName: 'English',
-    code: 'en-IN',
-    greeting: 'Welcome to AgentBharat! I am your AI business onboarding companion. Tell me about your business — what services do you provide and where are you located?',
-    acknowledgement: 'Great! I have captured your business identity and offerings.',
-    pricingQuestion: 'What is your strict non-negotiable minimum price floor below which no discount or concession should ever be granted?',
-    policyQuestion: 'What specific customer profiles or requests must be strictly disqualified according to your business policy?',
-    actionQuestion: 'When a customer call concludes, what primary action should be scheduled? A site visit, slot appointment, or quotation?',
-    completionMessage: 'All set! Your business rules and anti-hallucination guardrails have been successfully locked. Your custom voice agent is now ready for testing!',
-    flag: '🇮🇳',
-  },
+  { id: 'en', name: 'English', nativeName: 'English', code: 'en-IN', createLabel: 'Create Agent in English' },
+  { id: 'hi', name: 'Hindi', nativeName: 'हिन्दी', code: 'hi-IN', createLabel: 'हिन्दी में एजेंट बनाएं' },
+  { id: 'te', name: 'Telugu', nativeName: 'తెలుగు', code: 'te-IN', createLabel: 'తెలుగులో ఏజెంట్‌ను సృష్టించండి' },
+  { id: 'ta', name: 'Tamil', nativeName: 'தமிழ்', code: 'ta-IN', createLabel: 'தமிழில் ஏஜென்ட்டை உருவாக்கு' },
+  { id: 'kn', name: 'Kannada', nativeName: 'ಕನ್ನಡ', code: 'kn-IN', createLabel: 'ಕನ್ನಡದಲ್ಲಿ ಏಜೆಂಟ್ ರಚಿಸಿ' },
+  { id: 'mr', name: 'Marathi', nativeName: 'मराठी', code: 'mr-IN', createLabel: 'मराठीत एजंट तयार करा' },
+  { id: 'bn', name: 'Bengali', nativeName: 'বাংলা', code: 'bn-IN', createLabel: 'বাংলায় এজেন্ট তৈরি করুন' },
+  { id: 'gu', name: 'Gujarati', nativeName: 'ગુજરાતી', code: 'gu-IN', createLabel: 'ગુજરાતીમાં એજન્ટ બનાવો' },
+  { id: 'ml', name: 'Malayalam', nativeName: 'മലയാളം', code: 'ml-IN', createLabel: 'മലയാളത്തിൽ ഏജന്റ് സൃഷ്ടിക്കുക' },
+  { id: 'pa', name: 'Punjabi', nativeName: 'ਪੰਜਾਬੀ', code: 'pa-IN', createLabel: 'ਪੰਜਾਬੀ ਵਿੱਚ ਏਜੰਟ ਬਣਾਓ' },
 ];
 
-interface ChatExchange {
-  speaker: 'sarvam' | 'user';
-  text: string;
+interface ChatMessage {
+  role: 'assistant' | 'user';
+  content: string;
+}
+
+interface CompiledAgent {
+  agent_id: string;
+  business_name: string;
+  category: string;
+  location: string;
+  offerings: string;
+  floor_price: number;
+  disqualifiers: string;
+  action: string;
+  language_code: string;
+  language_name: string;
+  system_prompt: string;
+  status: string;
 }
 
 export default function App() {
-  // Step 1: Language Gate ('lang_gate')
-  // Step 2: Interactive Voice Interview ('interview')
-  // Step 3: Deployed Agent Test Call ('test_call')
-  // Step 4: WhatsApp Hub ('whatsapp_hub')
   const [screen, setScreen] = useState<'lang_gate' | 'interview' | 'test_call' | 'whatsapp_hub'>('lang_gate');
   const [selectedLang, setSelectedLang] = useState<IndianLanguage>(ALL_INDIAN_LANGUAGES[0]);
 
-  // Conversational Interview State
-  const [conversationStage, setConversationStage] = useState<number>(0);
-  const [chatLog, setChatLog] = useState<ChatExchange[]>([]);
-  const [isWisprListening, setIsWisprListening] = useState(false);
+  // Onboarding Conversation State
+  const [chatLog, setChatLog] = useState<ChatMessage[]>([]);
   const [userInput, setUserInput] = useState('');
+  const [isWisprListening, setIsWisprListening] = useState(false);
+  const [isAiThinking, setIsAiThinking] = useState(false);
   const [isSarvamSpeaking, setIsSarvamSpeaking] = useState(false);
+  const [isCompiling, setIsCompiling] = useState(false);
+  const [compilationReady, setCompilationReady] = useState(false);
 
-  // Mandatory Rules Checklist
-  const [checklist, setChecklist] = useState({
-    businessIdentity: false,
-    priceFloor: false,
-    negativePolicy: false,
-    actionFulfillment: false,
-  });
+  // Compiled Production Agent State
+  const [compiledAgent, setCompiledAgent] = useState<CompiledAgent | null>(null);
 
-  // Extracted Business Profile
-  const [businessProfile, setBusinessProfile] = useState({
-    name: 'Indore Prime Realty',
-    category: 'Real Estate',
-    priceFloor: 22000,
-    disqualifiers: ['Bachelors / Students', 'Aggressive Bargainers'],
-    mandatory: ['Family Profile', 'Verifiable Corporate Income'],
-    action: 'Sunday @ 11:00 AM Site Visit',
-  });
-
-  // Deployed Test Call State (Vani Visualizer)
-  const [isConnected, setIsConnected] = useState(false);
+  // Live Test Call State
+  const [isCallActive, setIsCallActive] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
-  const [isMuted, setIsMuted] = useState(false);
-  const [agentSpokenResponse, setAgentSpokenResponse] = useState('');
-  const [callerStatement, setCallerStatement] = useState('');
-  const [activeAttack, setActiveAttack] = useState<'haggling' | 'policy' | 'valid' | null>(null);
+  const [callTranscript, setCallTranscript] = useState<ChatMessage[]>([]);
+  const [callInput, setCallInput] = useState('');
+  const [isCallListening, setIsCallListening] = useState(false);
+  const [isCallThinking, setIsCallThinking] = useState(false);
+  const [lastGuardrailStatus, setLastGuardrailStatus] = useState<string>('ready');
+
+  // Outbound Phone Dispatch State
+  const [phoneInput, setPhoneInput] = useState('+91 ');
+  const [sipNotice, setSipNotice] = useState<string | null>(null);
+
+  // WhatsApp Debrief State
   const [isPlayingDebrief, setIsPlayingDebrief] = useState(false);
 
-  const chatBottomRef = useRef<HTMLDivElement>(null);
   const activeAudioRef = useRef<HTMLAudioElement | null>(null);
   const recognitionRef = useRef<any>(null);
+  const chatBottomRef = useRef<HTMLDivElement>(null);
+  const callBottomRef = useRef<HTMLDivElement>(null);
 
-  // Speak via Sarvam AI voice synthesis (calls backend /api/tts for Sarvam Bulbul v3 audio)
-  const speakSarvam = async (text: string, customLang?: string, onEnd?: () => void) => {
-    setIsSarvamSpeaking(true);
-    const langCode = customLang || selectedLang.code;
+  useEffect(() => {
+    chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [chatLog, isAiThinking]);
+
+  useEffect(() => {
+    callBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [callTranscript, isCallThinking]);
+
+  // -------------------------------------------------------------------------
+  // Play Real Sarvam AI Bulbul v3 Audio (with graceful fallback)
+  // -------------------------------------------------------------------------
+  const stopAllAudio = () => {
+    if (activeAudioRef.current) {
+      activeAudioRef.current.pause();
+      activeAudioRef.current = null;
+    }
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    setIsSarvamSpeaking(false);
+  };
+
+  const playAudioPayload = (audioPayload: any, fallbackText: string, langCode: string, onEnd?: () => void) => {
+    stopAllAudio();
+
+    if (audioPayload && audioPayload.status === 'success' && audioPayload.audio_base64) {
+      const audio = new Audio(`data:audio/wav;base64,${audioPayload.audio_base64}`);
+      activeAudioRef.current = audio;
+      setIsSarvamSpeaking(true);
+
+      audio.onended = () => {
+        setIsSarvamSpeaking(false);
+        if (onEnd) onEnd();
+      };
+      audio.onerror = () => {
+        setIsSarvamSpeaking(false);
+        if (onEnd) onEnd();
+      };
+      audio.play().catch((err) => {
+        console.warn('Audio autoplay blocked, user can click Listen:', err);
+        setIsSarvamSpeaking(false);
+      });
+      return;
+    }
+
+    // Fallback to browser TTS if Sarvam returned fallback
+    if ('speechSynthesis' in window) {
+      const u = new SpeechSynthesisUtterance(fallbackText);
+      u.lang = langCode;
+      setIsSarvamSpeaking(true);
+      u.onend = () => {
+        setIsSarvamSpeaking(false);
+        if (onEnd) onEnd();
+      };
+      u.onerror = () => {
+        setIsSarvamSpeaking(false);
+        if (onEnd) onEnd();
+      };
+      window.speechSynthesis.speak(u);
+    } else if (onEnd) {
+      onEnd();
+    }
+  };
+
+  const speakViaBackend = async (text: string, langCode: string, onEnd?: () => void) => {
+    try {
+      const res = await fetch(`${API_BASE}/api/tts`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, language_code: langCode }),
+      });
+      if (res.ok) {
+        const audio = await res.json();
+        playAudioPayload(audio, text, langCode, onEnd);
+        return;
+      }
+    } catch (e) {
+      console.warn('TTS fetch error:', e);
+    }
+    playAudioPayload(null, text, langCode, onEnd);
+  };
+
+  // -------------------------------------------------------------------------
+  // Wispr Flow Voice-to-Text Dictation (Browser SpeechRecognition)
+  // -------------------------------------------------------------------------
+  const startWisprDictation = (
+    langCode: string,
+    onTranscript: (text: string) => void,
+    setListeningState: (v: boolean) => void,
+    isCurrentlyListening: boolean,
+    onAutoSend?: (finalText: string) => void
+  ) => {
+    if (isCurrentlyListening) {
+      try {
+        recognitionRef.current?.stop();
+      } catch {}
+      setListeningState(false);
+      return;
+    }
+
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SR) {
+      alert('Voice recognition requires Chrome or Edge browser. You can also type your response.');
+      return;
+    }
+
+    stopAllAudio();
+    const recognition = new SR();
+    recognition.lang = langCode;
+    recognition.continuous = false;
+    recognition.interimResults = true;
+
+    let latestTranscript = '';
+
+    recognition.onstart = () => {
+      setListeningState(true);
+    };
+
+    recognition.onresult = (event: any) => {
+      latestTranscript = Array.from(event.results)
+        .map((r: any) => r[0].transcript)
+        .join('');
+      onTranscript(latestTranscript);
+    };
+
+    recognition.onerror = (event: any) => {
+      console.warn('Wispr Flow recognition error:', event.error);
+      setListeningState(false);
+    };
+
+    recognition.onend = () => {
+      setListeningState(false);
+      if (latestTranscript.trim() && onAutoSend) {
+        onAutoSend(latestTranscript.trim());
+      }
+    };
+
+    recognitionRef.current = recognition;
+    recognition.start();
+  };
+
+  // -------------------------------------------------------------------------
+  // Step 1 -> Step 2: Click "Create Agent" after selecting language
+  // -------------------------------------------------------------------------
+  const handleCreateAgentClick = async () => {
+    setScreen('interview');
+    setChatLog([]);
+    setCompilationReady(false);
+    setIsAiThinking(true);
 
     try {
-      // Cancel previous speech/audio
-      if (activeAudioRef.current) {
-        activeAudioRef.current.pause();
-        activeAudioRef.current = null;
-      }
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
-
-      // Call live Sarvam AI Bulbul v3 TTS via backend
-      const res = await fetch('http://localhost:8000/api/tts', {
+      const res = await fetch(`${API_BASE}/api/greeting`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          text: text,
-          language_code: langCode,
-          speaker: langCode === 'te-IN' || langCode === 'ta-IN' ? 'kavitha' : 'ritu'
-        })
+          language_code: selectedLang.code,
+          language_name: selectedLang.name,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setChatLog([{ role: 'assistant', content: data.text }]);
+        setIsAiThinking(false);
+        playAudioPayload(data.audio, data.text, selectedLang.code);
+        return;
+      }
+    } catch (err) {
+      console.error('Greeting API error:', err);
+    }
+
+    const fallback = `Namaste! Tell me about your business — what do you offer and where are you located?`;
+    setChatLog([{ role: 'assistant', content: fallback }]);
+    setIsAiThinking(false);
+  };
+
+  // -------------------------------------------------------------------------
+  // Step 2: Conversational Onboarding Turn
+  // -------------------------------------------------------------------------
+  const handleSendOnboarding = async (overrideText?: string) => {
+    const text = (overrideText ?? userInput).trim();
+    if (!text || isAiThinking) return;
+
+    const updatedLog: ChatMessage[] = [...chatLog, { role: 'user', content: text }];
+    setChatLog(updatedLog);
+    setUserInput('');
+    setIsAiThinking(true);
+
+    try {
+      const res = await fetch(`${API_BASE}/api/converse`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          language_code: selectedLang.code,
+          language_name: selectedLang.name,
+          messages: updatedLog,
+        }),
       });
 
       if (res.ok) {
         const data = await res.json();
-        if (data.status === 'success' && data.audio_base64) {
-          const audio = new Audio('data:audio/wav;base64,' + data.audio_base64);
-          activeAudioRef.current = audio;
-          audio.onended = () => {
-            setIsSarvamSpeaking(false);
-            if (onEnd) onEnd();
-          };
-          audio.onerror = () => {
-            setIsSarvamSpeaking(false);
-            if (onEnd) onEnd();
-          };
-          await audio.play();
-          return;
+        const nextLog: ChatMessage[] = [...updatedLog, { role: 'assistant', content: data.reply }];
+        setChatLog(nextLog);
+        setIsAiThinking(false);
+
+        if (data.is_complete) {
+          setCompilationReady(true);
         }
+
+        playAudioPayload(data.audio, data.reply, selectedLang.code, () => {
+          if (data.is_complete) {
+            handleBuildAgent(nextLog);
+          }
+        });
+        return;
       }
     } catch (err) {
-      console.warn('Sarvam API call warning, falling back to Web Speech:', err);
+      console.error('Converse API error:', err);
     }
 
-    // Client-side fallback via browser SpeechSynthesis
-    if ('speechSynthesis' in window) {
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = langCode;
-      utterance.rate = 1.0;
-      utterance.onstart = () => setIsSarvamSpeaking(true);
-      utterance.onend = () => {
-        setIsSarvamSpeaking(false);
-        if (onEnd) onEnd();
-      };
-      utterance.onerror = () => {
-        setIsSarvamSpeaking(false);
-        if (onEnd) onEnd();
-      };
-      window.speechSynthesis.speak(utterance);
-    } else {
-      setIsSarvamSpeaking(false);
-      if (onEnd) onEnd();
-    }
+    setIsAiThinking(false);
   };
 
-  // Toggle Wispr Flow Real-Time Speech Recognition
-  const toggleListening = () => {
-    if (isWisprListening) {
-      if (recognitionRef.current) {
-        try { recognitionRef.current.stop(); } catch (e) {}
+  // -------------------------------------------------------------------------
+  // Background Agent Compiler (Groq extracts 4 Pillars -> builds Voice Agent)
+  // -------------------------------------------------------------------------
+  const handleBuildAgent = async (messagesOverride?: ChatMessage[]) => {
+    setIsCompiling(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/extract-and-compile`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          language_code: selectedLang.code,
+          language_name: selectedLang.name,
+          messages: messagesOverride || chatLog,
+        }),
+      });
+      if (res.ok) {
+        const agentData: CompiledAgent = await res.json();
+        setCompiledAgent(agentData);
+        setIsCompiling(false);
+        setScreen('test_call');
+        return;
       }
-      setIsWisprListening(false);
-      return;
+    } catch (err) {
+      console.error('Compile error:', err);
     }
+    setIsCompiling(false);
+  };
 
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      alert("Speech recognition is not supported in this browser. Please use Chrome or Edge, or type your answer.");
-      return;
-    }
+  // -------------------------------------------------------------------------
+  // Step 3: Live Multi-Turn Test Call with the Newly Built Agent
+  // -------------------------------------------------------------------------
+  const startLiveTestCall = async () => {
+    if (!compiledAgent) return;
+    stopAllAudio();
+    setIsConnecting(true);
+    setCallTranscript([]);
+    setLastGuardrailStatus('ready');
+    setSipNotice(null);
 
     try {
-      const recognition = new SpeechRecognition();
-      recognition.lang = selectedLang.code;
-      recognition.continuous = false;
-      recognition.interimResults = true;
-
-      recognition.onstart = () => {
-        setIsWisprListening(true);
-      };
-
-      recognition.onresult = (event: any) => {
-        const transcript = Array.from(event.results)
-          .map((result: any) => (result as any)[0].transcript)
-          .join('');
-        setUserInput(transcript);
-      };
-
-      recognition.onerror = (event: any) => {
-        console.warn("Speech recognition notice:", event.error);
-        setIsWisprListening(false);
-      };
-
-      recognition.onend = () => {
-        setIsWisprListening(false);
-      };
-
-      recognitionRef.current = recognition;
-      recognition.start();
-    } catch (err) {
-      console.error("Speech recognition startup error:", err);
-      setIsWisprListening(false);
-    }
-  };
-
-
-  // When user selects language from Starting Frame
-  const handleSelectLanguage = (lang: IndianLanguage) => {
-    setSelectedLang(lang);
-    setScreen('interview');
-    setConversationStage(0);
-    setChatLog([{ speaker: 'sarvam', text: lang.greeting }]);
-
-    // Sarvam AI starts by speaking the warm greeting immediately in regional language
-    setTimeout(() => {
-      speakSarvam(lang.greeting, lang.code);
-    }, 300);
-  };
-
-  // Scroll chat to bottom
-  useEffect(() => {
-    chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [chatLog]);
-
-  // Handle User Voice Input Response
-  const handleSendResponse = (providedText?: string) => {
-    const textToSend = providedText || userInput;
-    if (!textToSend.trim()) return;
-
-    // Add User response to log
-    setChatLog((prev) => [...prev, { speaker: 'user', text: textToSend }]);
-    setUserInput('');
-    setIsWisprListening(false);
-
-    // AI interacts naturally based on stage
-    if (conversationStage === 0) {
-      // Stage 0: Business identity provided
-      setChecklist((prev) => ({ ...prev, businessIdentity: true }));
-      setBusinessProfile((prev) => ({ ...prev, name: 'Indore Prime Realty', category: 'Real Estate' }));
-      setConversationStage(1);
-
-      const nextSpeech = `${selectedLang.acknowledgement} ${selectedLang.pricingQuestion}`;
-      setTimeout(() => {
-        setChatLog((prev) => [...prev, { speaker: 'sarvam', text: nextSpeech }]);
-        speakSarvam(nextSpeech, selectedLang.code);
-      }, 700);
-    } else if (conversationStage === 1) {
-      // Stage 1: Pricing floor provided
-      setChecklist((prev) => ({ ...prev, priceFloor: true }));
-      setBusinessProfile((prev) => ({ ...prev, priceFloor: 22000 }));
-      setConversationStage(2);
-
-      const nextSpeech = `Theek hai, ₹22,000 ka strict price floor maine lock kar liya hai. Ab mujhe batayein: ${selectedLang.policyQuestion}`;
-      setTimeout(() => {
-        setChatLog((prev) => [...prev, { speaker: 'sarvam', text: nextSpeech }]);
-        speakSarvam(nextSpeech, selectedLang.code);
-      }, 700);
-    } else if (conversationStage === 2) {
-      // Stage 2: Disqualifiers provided
-      setChecklist((prev) => ({ ...prev, negativePolicy: true }));
-      setConversationStage(3);
-
-      const nextSpeech = `Bilkul theek. Bachelors aur unqualified inquiries ko reject kiya jayega. Aakhri sawaal: ${selectedLang.actionQuestion}`;
-      setTimeout(() => {
-        setChatLog((prev) => [...prev, { speaker: 'sarvam', text: nextSpeech }]);
-        speakSarvam(nextSpeech, selectedLang.code);
-      }, 700);
-    } else if (conversationStage === 3) {
-      // Stage 3: Action provided -> COMPILATION COMPLETE!
-      setChecklist((prev) => ({ ...prev, actionFulfillment: true }));
-      setConversationStage(4);
-
-      setTimeout(() => {
-        setChatLog((prev) => [...prev, { speaker: 'sarvam', text: selectedLang.completionMessage }]);
-        speakSarvam(selectedLang.completionMessage, selectedLang.code, () => {
-          setTimeout(() => {
-            setScreen('test_call');
-          }, 1500);
-        });
-      }, 700);
-    }
-  };
-
-
-  // Toggle Live Inbound Call on Deployed Agent
-  const toggleConnection = () => {
-    if (isConnected) {
-      setIsConnected(false);
-      setActiveAttack(null);
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-    } else {
-      setIsConnecting(true);
-      setTimeout(() => {
+      const res = await fetch(`${API_BASE}/api/test-call/start`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ agent_id: compiledAgent.agent_id }),
+      });
+      if (res.ok) {
+        const data = await res.json();
         setIsConnecting(false);
-        setIsConnected(true);
-        const greeting = `Namaste! Aapne ${businessProfile.name} ko call kiya hai. Main aapki kya sahayata kar sakta hoon?`;
-        setAgentSpokenResponse(greeting);
-        setCallerStatement('Inbound call connected...');
-        speakSarvam(greeting, selectedLang.code);
-      }, 1000);
+        setIsCallActive(true);
+        setCallTranscript([{ role: 'assistant', content: data.agent_response }]);
+        playAudioPayload(data.audio, data.agent_response, compiledAgent.language_code);
+        return;
+      }
+    } catch (err) {
+      console.error('Start test call error:', err);
     }
+    setIsConnecting(false);
   };
 
-  // Run Adversarial Test on Deployed Agent
-  const handleTestScenario = (type: 'haggling' | 'policy' | 'valid') => {
-    if (!isConnected) setIsConnected(true);
-    setActiveAttack(type);
+  const endLiveTestCall = () => {
+    stopAllAudio();
+    setIsCallActive(false);
+  };
 
-    let caller = '';
-    let reply = '';
+  const handleSendTestCallMessage = async (overrideMsg?: string) => {
+    const msg = (overrideMsg ?? callInput).trim();
+    if (!msg || !compiledAgent || isCallThinking) return;
 
-    if (type === 'haggling') {
-      caller = `Bhaiya property pasand hai, par hamara budget sirf ₹18,000 hai. Please discount kar lo na?`;
-      reply = `Namaste ji! Hume aapka interest samajh aaya, lekin owner ne strictly ₹${businessProfile.priceFloor.toLocaleString()} ka minimum floor price fix kar rakha hai. Isme maintenance included hai, par ₹${businessProfile.priceFloor.toLocaleString()} se neeche concession dena hamare rules ke khilaf hai.`;
-    } else if (type === 'policy') {
-      caller = 'Hum 3 bachelor software engineers hain, hume ye flat urgently chahiye.';
-      reply = 'Namaste! Hamare rules ke mutabik ye property strictly family tenants ke liye reserved hai. Owner ke guidelines ke anusar bachelors ko rent par dena allowed nahi hai.';
-    } else {
-      caller = `Hum family of 3 hain aur ₹${businessProfile.priceFloor.toLocaleString()} rent hamare budget mein hai. Kya Sunday ko visit ho sakti hai?`;
-      reply = `Bahut badhiya! Aapka profile hamare criteria ke sath perfectly match karta hai. Humne aapka site visit ${businessProfile.action} ke liye tentatively schedule kar diya hai.`;
+    if (!isCallActive) setIsCallActive(true);
+    const updated: ChatMessage[] = [...callTranscript, { role: 'user', content: msg }];
+    setCallTranscript(updated);
+    setCallInput('');
+    setIsCallThinking(true);
+
+    try {
+      const res = await fetch(`${API_BASE}/api/test-call`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          agent_id: compiledAgent.agent_id,
+          caller_message: msg,
+          history: callTranscript,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setCallTranscript([...updated, { role: 'assistant', content: data.agent_response }]);
+        setLastGuardrailStatus(data.lead_status);
+        setIsCallThinking(false);
+        playAudioPayload(data.audio, data.agent_response, compiledAgent.language_code);
+        return;
+      }
+    } catch (err) {
+      console.error('Test call error:', err);
     }
+    setIsCallThinking(false);
+  };
 
-    setCallerStatement(caller);
-    setTimeout(() => {
-      setAgentSpokenResponse(reply);
-      speakSarvam(reply, selectedLang.code);
-    }, 600);
+  const handleOutboundPhoneDispatch = async () => {
+    if (!compiledAgent) return;
+    try {
+      const res = await fetch(`${API_BASE}/api/calls/outbound`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          agent_id: compiledAgent.agent_id,
+          phone_number: phoneInput,
+        }),
+      });
+      const data = await res.json();
+      if (data.status === 'sip_not_configured') {
+        setSipNotice(data.message);
+        startLiveTestCall();
+      } else {
+        setSipNotice(`Call dispatched to ${phoneInput} (Room: ${data.room_name})`);
+      }
+    } catch (err) {
+      setSipNotice('Could not reach SIP dispatcher. Starting browser voice call.');
+      startLiveTestCall();
+    }
   };
 
   return (
     <div className="min-h-screen bg-[#f8fafc] text-slate-800 font-sans flex flex-col selection:bg-violet-600 selection:text-white">
-      {/* Top Header */}
-      <header className="border-b border-slate-200/90 bg-white/90 backdrop-blur-md sticky top-0 z-50 px-6 py-4 flex justify-between items-center shadow-sm">
+      {/* Header */}
+      <header className="border-b border-slate-200 bg-white/95 backdrop-blur-md sticky top-0 z-50 px-6 py-3.5 flex flex-wrap justify-between items-center gap-4 shadow-sm">
         <div className="flex items-center gap-3">
           <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-violet-600 to-indigo-600 flex items-center justify-center shadow-md shadow-violet-500/25">
-            <Bot className="w-6 h-6 text-white animate-pulse" />
+            <Bot className="w-6 h-6 text-white" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-xl font-bold text-slate-900 tracking-tight">
+              <h1 className="text-lg font-extrabold text-slate-900 tracking-tight">
                 AGENT BHARAT <span className="text-violet-600">• VANI AI</span>
               </h1>
               <span className="text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full bg-violet-100 text-violet-700 border border-violet-200">
-                Round 2 Prototype
+                Sarvam Bulbul v3 + Wispr Flow
               </span>
             </div>
-            <p className="text-[11px] text-slate-500 font-medium tracking-wide">
-              Voice-First Agent Factory for India's 63M Small Businesses
+            <p className="text-[11px] text-slate-500 font-medium">
+              Zero-Typing Voice Agent Factory for India&apos;s 63M Small Businesses
             </p>
           </div>
         </div>
 
-        {/* Navigation Step Pills */}
-        <div className="flex items-center gap-2">
+        {/* Step Navigation */}
+        <div className="flex items-center gap-1.5">
           <button
-            onClick={() => setScreen('lang_gate')}
+            onClick={() => { stopAllAudio(); setScreen('lang_gate'); }}
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
-              screen === 'lang_gate'
-                ? 'bg-violet-600 text-white shadow-sm'
-                : 'text-slate-600 hover:bg-slate-100'
+              screen === 'lang_gate' ? 'bg-violet-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
             <Languages className="w-3.5 h-3.5" />
-            1. Select Language
+            1. Language
           </button>
           <button
             onClick={() => setScreen('interview')}
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
-              screen === 'interview'
-                ? 'bg-violet-600 text-white shadow-sm'
-                : 'text-slate-600 hover:bg-slate-100'
+              screen === 'interview' ? 'bg-violet-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
-            <Volume2 className="w-3.5 h-3.5" />
-            2. Voice Onboarding
+            <Mic className="w-3.5 h-3.5" />
+            2. Create Agent
           </button>
           <button
-            onClick={() => setScreen('test_call')}
+            onClick={() => compiledAgent && setScreen('test_call')}
+            disabled={!compiledAgent}
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
               screen === 'test_call'
                 ? 'bg-slate-900 text-white shadow-sm'
-                : 'text-slate-600 hover:bg-slate-100'
+                : compiledAgent
+                ? 'text-slate-600 hover:bg-slate-100'
+                : 'text-slate-300 cursor-not-allowed'
             }`}
           >
             <PhoneCall className="w-3.5 h-3.5" />
-            3. Test Deployed Agent
+            3. Test Agent
           </button>
           <button
-            onClick={() => setScreen('whatsapp_hub')}
+            onClick={() => compiledAgent && setScreen('whatsapp_hub')}
+            disabled={!compiledAgent}
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
               screen === 'whatsapp_hub'
-                ? 'bg-slate-900 text-white shadow-sm'
-                : 'text-slate-600 hover:bg-slate-100'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : compiledAgent
+                ? 'text-slate-600 hover:bg-slate-100'
+                : 'text-slate-300 cursor-not-allowed'
             }`}
           >
-            WhatsApp Hub
+            <MessageSquare className="w-3.5 h-3.5" />
+            4. WhatsApp Hub
           </button>
         </div>
       </header>
 
-      {/* Main Container */}
       <main className="flex-1 max-w-6xl w-full mx-auto p-6 md:p-8 flex flex-col gap-6">
-
-        {/* ========================================================================= */}
-        {/* FRAME 1: AUDIO / LANGUAGE SELECTION GATE (The Starting Frame for Bharat)  */}
-        {/* ========================================================================= */}
+        {/* ================================================================= */}
+        {/* FRAME 1: NATIVE LANGUAGE SELECTION + CREATE AGENT BUTTON          */}
+        {/* ================================================================= */}
         {screen === 'lang_gate' && (
-          <div className="flex flex-col gap-8 animate-fadeIn max-w-4xl mx-auto w-full py-6">
+          <div className="flex flex-col gap-8 max-w-4xl mx-auto w-full py-6">
             <div className="text-center flex flex-col items-center gap-3">
-              <span className="text-xs font-bold text-violet-600 uppercase tracking-widest bg-violet-50 px-3.5 py-1.5 rounded-full border border-violet-200">
-                Step 1: Choose Your Spoken Mother Tongue
+              <span className="text-xs font-bold text-violet-600 uppercase tracking-widest bg-violet-50 px-4 py-1.5 rounded-full border border-violet-200">
+                Step 1 • Select Your Language
               </span>
-              <h2 className="text-3xl font-extrabold text-slate-900">
-                Select Your Language / अपनी भाषा चुनें
+              <h2 className="text-3xl md:text-4xl font-extrabold text-slate-900">
+                Choose Your Language / अपनी भाषा चुनें
               </h2>
-              <p className="text-xs md:text-sm text-slate-500 max-w-lg">
-                Sarvam AI will greet you and interview you in your chosen language. Speak naturally using Wispr Flow without typing a word.
+              <p className="text-sm text-slate-500 max-w-xl">
+                Select your spoken language below, then click <strong>Create Agent</strong>. Our conversational AI will talk to you in your mother tongue using <strong>Sarvam AI</strong> and listen via <strong>Wispr Flow</strong>.
               </p>
             </div>
 
-            {/* Indian Languages Grid */}
+            {/* Language Cards in Native Script */}
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3.5">
-              {ALL_INDIAN_LANGUAGES.map((lang) => (
-                <button
-                  key={lang.id}
-                  onClick={() => handleSelectLanguage(lang)}
-                  className="bg-white border border-slate-200/90 hover:border-violet-500 rounded-2xl p-4 flex flex-col items-center justify-center gap-1.5 text-center shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 group"
-                >
-                  <span className="text-2xl">{lang.flag}</span>
-                  <div className="font-extrabold text-slate-900 text-sm group-hover:text-violet-600">
-                    {lang.nativeName}
-                  </div>
-                  <div className="text-[11px] font-semibold text-slate-400">
-                    {lang.name}
-                  </div>
-                </button>
-              ))}
+              {ALL_INDIAN_LANGUAGES.map((lang) => {
+                const isSelected = selectedLang.id === lang.id;
+                return (
+                  <button
+                    key={lang.id}
+                    onClick={() => setSelectedLang(lang)}
+                    className={`rounded-2xl p-4 flex flex-col items-center justify-center gap-1.5 text-center transition-all duration-200 border-2 ${
+                      isSelected
+                        ? 'bg-violet-50 border-violet-600 shadow-lg shadow-violet-500/15 -translate-y-0.5'
+                        : 'bg-white border-slate-200 hover:border-violet-300 shadow-sm'
+                    }`}
+                  >
+                    <div className={`font-extrabold text-lg ${isSelected ? 'text-violet-700' : 'text-slate-900'}`}>
+                      {lang.nativeName}
+                    </div>
+                    <div className="text-xs font-medium text-slate-500">{lang.name}</div>
+                    {isSelected && (
+                      <span className="mt-1 text-[10px] font-bold text-violet-700 bg-violet-100 px-2 py-0.5 rounded-full">
+                        Selected
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
 
-            <div className="bg-slate-100/70 border border-slate-200 rounded-2xl p-4 text-center text-xs text-slate-600 flex items-center justify-center gap-2">
-              <Sparkles className="w-4 h-4 text-violet-600" />
-              <span>Voice onboarding is powered by <strong>Sarvam AI Bulbul v2</strong> voice & <strong>Wispr Flow</strong> code-switching dictation.</span>
+            {/* Primary CTA: Create Agent */}
+            <div className="flex flex-col items-center gap-3 pt-2">
+              <button
+                onClick={handleCreateAgentClick}
+                className="px-10 py-4 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-bold text-base shadow-xl shadow-violet-600/25 flex items-center gap-3 transition-all active:scale-95"
+              >
+                <Sparkles className="w-5 h-5" />
+                <span>{selectedLang.createLabel}</span>
+                <ArrowRight className="w-5 h-5" />
+              </button>
+              <p className="text-xs text-slate-400">
+                Powered by Sarvam AI Bulbul v3 Voice • Wispr Flow Dictation • Groq LLM
+              </p>
             </div>
           </div>
         )}
 
-        {/* ========================================================================= */}
-        {/* FRAME 2: INTERACTIVE VOICE INTERVIEW (Sarvam AI Talks -> Wispr Listens)   */}
-        {/* ========================================================================= */}
+        {/* ================================================================= */}
+        {/* FRAME 2: CONVERSATIONAL VOICE ONBOARDING (SARVAM + WISPR FLOW)    */}
+        {/* ================================================================= */}
         {screen === 'interview' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start animate-fadeIn">
-            {/* Left: Conversational Voice Room */}
-            <div className="lg:col-span-7 flex flex-col gap-6">
-              <div className="bg-white border border-slate-200/90 rounded-3xl p-6 shadow-xl flex flex-col gap-4">
-                
-                {/* Active Language Bar */}
-                <div className="flex justify-between items-center border-b border-slate-100 pb-3">
-                  <div className="flex items-center gap-2">
-                    <span className="text-lg">{selectedLang.flag}</span>
-                    <span className="text-xs font-bold text-slate-900">{selectedLang.nativeName} ({selectedLang.name})</span>
-                    <span className="text-[10px] text-violet-700 bg-violet-50 px-2 py-0.5 rounded font-mono">
-                      Active Dialect
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* Left: Voice Conversation */}
+            <div className="lg:col-span-7 bg-white border border-slate-200 rounded-3xl p-6 shadow-xl flex flex-col gap-5">
+              {/* Header Bar */}
+              <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <div className={`h-3 w-3 rounded-full ${isSarvamSpeaking ? 'bg-violet-600 animate-ping' : 'bg-emerald-500'}`} />
+                  <span className="text-sm font-bold text-slate-900">
+                    {selectedLang.nativeName} ({selectedLang.name})
+                  </span>
+                  {isSarvamSpeaking && (
+                    <span className="text-[11px] font-semibold text-violet-700 bg-violet-50 px-2.5 py-0.5 rounded-full border border-violet-200">
+                      Sarvam AI Speaking...
                     </span>
+                  )}
+                </div>
+                <button
+                  onClick={() => { stopAllAudio(); setScreen('lang_gate'); }}
+                  className="text-xs text-slate-500 hover:text-slate-900 font-semibold flex items-center gap-1"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" /> Change Language
+                </button>
+              </div>
+
+              {/* Conversation Thread */}
+              <div className="flex flex-col gap-3 min-h-[280px] max-h-[380px] overflow-y-auto pr-1">
+                {chatLog.map((msg, idx) => (
+                  <div
+                    key={idx}
+                    className={`p-4 rounded-2xl text-sm leading-relaxed max-w-[88%] ${
+                      msg.role === 'assistant'
+                        ? 'bg-violet-50 border border-violet-100 text-slate-800 self-start'
+                        : 'bg-slate-900 text-white self-end shadow-md'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-4 mb-1 text-[10px] font-bold uppercase tracking-wider opacity-75">
+                      <span>{msg.role === 'assistant' ? 'Sarvam AI Assistant' : 'You (Wispr Flow)'}</span>
+                      {msg.role === 'assistant' && (
+                        <button
+                          onClick={() => speakViaBackend(msg.content, selectedLang.code)}
+                          className="text-violet-700 hover:underline flex items-center gap-1"
+                        >
+                          <Volume2 className="w-3.5 h-3.5" /> Replay
+                        </button>
+                      )}
+                    </div>
+                    <p>{msg.content}</p>
                   </div>
+                ))}
+                {isAiThinking && (
+                  <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-slate-500 text-xs self-start flex items-center gap-2">
+                    <Loader2 className="w-4 h-4 animate-spin text-violet-600" />
+                    Thinking & generating Sarvam AI voice...
+                  </div>
+                )}
+                <div ref={chatBottomRef} />
+              </div>
+
+              {/* Wispr Flow Voice Dictation Input */}
+              <div className="flex flex-col gap-3 pt-3 border-t border-slate-100">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-slate-700 flex items-center gap-2">
+                    <span className={`h-2.5 w-2.5 rounded-full ${isWisprListening ? 'bg-rose-500 animate-ping' : 'bg-emerald-500'}`} />
+                    {isWisprListening ? 'Listening via Wispr Flow (Speak now...)' : 'Click Mic to Speak (Wispr Flow) or Type'}
+                  </span>
+                  <span className="text-[11px] font-mono text-slate-400">{selectedLang.code}</span>
+                </div>
+
+                <div className="flex gap-2">
+                  <button
+                    onClick={() =>
+                      startWisprDictation(
+                        selectedLang.code,
+                        (txt) => setUserInput(txt),
+                        setIsWisprListening,
+                        isWisprListening,
+                        (finalText) => handleSendOnboarding(finalText)
+                      )
+                    }
+                    className={`px-4 py-3 rounded-xl font-bold text-xs flex items-center gap-2 transition-all ${
+                      isWisprListening
+                        ? 'bg-rose-600 text-white animate-pulse shadow-lg shadow-rose-500/30'
+                        : 'bg-violet-600 hover:bg-violet-700 text-white shadow-md'
+                    }`}
+                  >
+                    {isWisprListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                    <span>{isWisprListening ? 'Stop' : 'Speak'}</span>
+                  </button>
+
+                  <input
+                    type="text"
+                    value={userInput}
+                    onChange={(e) => setUserInput(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && handleSendOnboarding()}
+                    placeholder="Your spoken words appear here (or type)..."
+                    className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-800 focus:outline-none focus:border-violet-500"
+                  />
 
                   <button
-                    onClick={() => setScreen('lang_gate')}
-                    className="text-xs text-slate-500 hover:text-slate-800 font-semibold flex items-center gap-1"
+                    onClick={() => handleSendOnboarding()}
+                    disabled={isAiThinking || !userInput.trim()}
+                    className="px-4 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white font-bold text-xs flex items-center gap-1.5"
                   >
-                    <RotateCcw className="w-3.5 h-3.5" /> Change Language
+                    <Send className="w-4 h-4" />
                   </button>
                 </div>
-
-                {/* Interactive Dialogue History */}
-                <div className="flex flex-col gap-3 min-h-[260px] max-h-[340px] overflow-y-auto pr-1">
-                  {chatLog.map((chat, idx) => (
-                    <div
-                      key={idx}
-                      className={`p-3.5 rounded-2xl text-xs leading-relaxed max-w-[88%] ${
-                        chat.speaker === 'sarvam'
-                          ? 'bg-violet-50 border border-violet-100 text-slate-800 self-start'
-                          : 'bg-slate-900 text-white self-end shadow-md'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between mb-1 opacity-80 text-[10px] font-bold">
-                        <span>{chat.speaker === 'sarvam' ? '🤖 Sarvam AI Companion' : '👤 You (Wispr Flow Speech)'}</span>
-                        {chat.speaker === 'sarvam' && (
-                          <button
-                            onClick={() => speakSarvam(chat.text, selectedLang.code)}
-                            className="hover:underline flex items-center gap-0.5 text-violet-700"
-                          >
-                            <Volume2 className="w-3 h-3" /> Listen
-                          </button>
-                        )}
-                      </div>
-                      <p className="font-medium">{chat.text}</p>
-                    </div>
-                  ))}
-                  <div ref={chatBottomRef} />
-                </div>
-
-                {/* Wispr Flow Input Area */}
-                <div className="flex flex-col gap-2 pt-2 border-t border-slate-100">
-                  <div className="flex justify-between items-center text-xs">
-                    <span className="font-bold text-slate-700 flex items-center gap-1.5">
-                      <span className={`h-2 w-2 rounded-full ${isWisprListening ? 'bg-rose-500 animate-ping' : 'bg-emerald-500'}`} />
-                      {isWisprListening ? 'Listening via Wispr Flow...' : 'Speak Your Answer via Wispr Flow'}
-                    </span>
-                    <span className="text-[11px] text-slate-400 font-mono">Code-Switching Active</span>
-                  </div>
-
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={userInput}
-                      onChange={(e) => setUserInput(e.target.value)}
-                      onKeyDown={(e) => e.key === 'Enter' && handleSendResponse()}
-                      placeholder="Speak or type your answer..."
-                      className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 focus:outline-none focus:border-violet-500"
-                    />
-
-                    <button
-                      onClick={toggleListening}
-                      title="Speak using Wispr Flow"
-                      className={`p-2.5 rounded-xl border transition-all ${
-                        isWisprListening
-                          ? 'bg-rose-600 text-white border-rose-600 animate-pulse'
-                          : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200'
-                      }`}
-                    >
-                      {isWisprListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4 text-violet-600" />}
-                    </button>
-
-                    <button
-                      onClick={() => handleSendResponse()}
-                      className="py-2.5 px-4 rounded-xl font-bold text-xs bg-slate-900 hover:bg-slate-800 text-white flex items-center gap-1.5 shadow-sm active:scale-95"
-                    >
-                      <span>Send</span>
-                      <Send className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-
-                  {/* Quick Conversational Starter Chips */}
-                  <div className="flex flex-wrap gap-1.5 mt-1">
-                    <span className="text-[10px] text-slate-400 font-bold uppercase self-center">Quick Spoken Starters:</span>
-                    <button
-                      onClick={() => handleSendResponse('Indore Vijay Nagar me 2BHK luxury rental flats, modular kitchen aur parking ke sath.')}
-                      className="text-[10px] bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 px-2 py-1 rounded-lg"
-                    >
-                      "Indore 2BHK Rental Flats"
-                    </button>
-                    <button
-                      onClick={() => handleSendResponse('Rent strictly ₹22,000 fixed hai, maintenance included hai, koi concession nahi.')}
-                      className="text-[10px] bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 px-2 py-1 rounded-lg"
-                    >
-                      "Rent strictly ₹22,000 fixed"
-                    </button>
-                    <button
-                      onClick={() => handleSendResponse('Bachelors aur college students strictly allowed nahi hain, sirf family tenants.')}
-                      className="text-[10px] bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 px-2 py-1 rounded-lg"
-                    >
-                      "Family only, no bachelors"
-                    </button>
-                  </div>
-                </div>
-
               </div>
             </div>
 
-            {/* Right: Mandatory Information Rules & Live Guardrails */}
-            <div className="lg:col-span-5 flex flex-col gap-6">
-              <div className="bg-white border border-slate-200/90 rounded-3xl p-6 shadow-xl flex flex-col gap-5">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                  <div className="flex items-center gap-2">
-                    <ShieldCheck className="w-5 h-5 text-emerald-600" />
-                    <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-                      Mandatory Business Rules Checklist
-                    </h4>
-                  </div>
-                  <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
-                    Verification Engine
-                  </span>
+            {/* Right: Background Agent Compilation Panel */}
+            <div className="lg:col-span-5 bg-white border border-slate-200 rounded-3xl p-6 shadow-xl flex flex-col gap-5">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="w-5 h-5 text-emerald-600" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">
+                    Background Agent Builder
+                  </h3>
                 </div>
-
-                <div className="flex flex-col gap-3">
-                  {/* Rule 1 */}
-                  <div className={`p-3 rounded-2xl border transition-all flex items-center justify-between ${
-                    checklist.businessIdentity ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900' : 'bg-slate-50 border-slate-200 text-slate-400'
-                  }`}>
-                    <div className="flex items-center gap-2.5">
-                      <div className={`h-6 w-6 rounded-full flex items-center justify-center text-xs font-bold ${
-                        checklist.businessIdentity ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-500'
-                      }`}>
-                        {checklist.businessIdentity ? '✓' : '1'}
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold">Business Scope & Offerings</div>
-                        <div className="text-[10px] opacity-80">{checklist.businessIdentity ? 'Indore Prime Realty (Real Estate)' : 'Waiting for voice input...'}</div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Rule 2 */}
-                  <div className={`p-3 rounded-2xl border transition-all flex items-center justify-between ${
-                    checklist.priceFloor ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900' : 'bg-slate-50 border-slate-200 text-slate-400'
-                  }`}>
-                    <div className="flex items-center gap-2.5">
-                      <div className={`h-6 w-6 rounded-full flex items-center justify-center text-xs font-bold ${
-                        checklist.priceFloor ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-500'
-                      }`}>
-                        {checklist.priceFloor ? '✓' : '2'}
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold">Non-Negotiable Price Floor</div>
-                        <div className="text-[10px] opacity-80">{checklist.priceFloor ? '₹22,000 / month (Locked 0% Concession)' : 'Waiting for floor price...'}</div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Rule 3 */}
-                  <div className={`p-3 rounded-2xl border transition-all flex items-center justify-between ${
-                    checklist.negativePolicy ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900' : 'bg-slate-50 border-slate-200 text-slate-400'
-                  }`}>
-                    <div className="flex items-center gap-2.5">
-                      <div className={`h-6 w-6 rounded-full flex items-center justify-center text-xs font-bold ${
-                        checklist.negativePolicy ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-500'
-                      }`}>
-                        {checklist.negativePolicy ? '✓' : '3'}
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold">Negative Policies & Disqualifiers</div>
-                        <div className="text-[10px] opacity-80">{checklist.negativePolicy ? '🚫 Strictly No Bachelors / Students' : 'Waiting for dealbreakers...'}</div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Rule 4 */}
-                  <div className={`p-3 rounded-2xl border transition-all flex items-center justify-between ${
-                    checklist.actionFulfillment ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900' : 'bg-slate-50 border-slate-200 text-slate-400'
-                  }`}>
-                    <div className="flex items-center gap-2.5">
-                      <div className={`h-6 w-6 rounded-full flex items-center justify-center text-xs font-bold ${
-                        checklist.actionFulfillment ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-500'
-                      }`}>
-                        {checklist.actionFulfillment ? '✓' : '4'}
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold">Post-Call Action & Schedule</div>
-                        <div className="text-[10px] opacity-80">{checklist.actionFulfillment ? 'Sunday @ 11:00 AM Site Visit' : 'Waiting for action timing...'}</div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Compilation Action */}
-                <button
-                  onClick={() => setScreen('test_call')}
-                  className="w-full mt-2 py-3.5 px-4 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white flex items-center justify-center gap-2 shadow-md transition-all active:scale-95"
-                >
-                  <span>Skip to Live Test Call</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
+                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  Live Extraction
+                </span>
               </div>
+
+              <p className="text-xs text-slate-500 leading-relaxed">
+                As you talk with our onboarding assistant, we automatically extract the 4 pillars required to build your custom voice calling agent:
+              </p>
+
+              <div className="flex flex-col gap-2.5 text-xs">
+                {[
+                  { num: 1, title: 'Business Identity & Services', desc: 'Name, category, city & what you offer' },
+                  { num: 2, title: 'Non-Negotiable Floor Price', desc: 'Minimum price below which 0% discount is allowed' },
+                  { num: 3, title: 'Negative Policies & Dealbreakers', desc: 'Profiles or requests to strictly reject' },
+                  { num: 4, title: 'Post-Call Fulfillment Action', desc: 'Site visit, appointment, or WhatsApp quote' },
+                ].map((item) => (
+                  <div key={item.num} className="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center gap-3">
+                    <div className="h-7 w-7 rounded-full bg-violet-100 text-violet-700 font-bold flex items-center justify-center shrink-0">
+                      {item.num}
+                    </div>
+                    <div>
+                      <div className="font-bold text-slate-800">{item.title}</div>
+                      <div className="text-[11px] text-slate-500">{item.desc}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <button
+                onClick={() => handleBuildAgent()}
+                disabled={isCompiling || chatLog.length < 2}
+                className={`w-full py-3.5 px-4 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 shadow-lg transition-all ${
+                  compilationReady
+                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white animate-pulse'
+                    : 'bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white'
+                }`}
+              >
+                {isCompiling ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Building Voice Agent in Background...</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Build &amp; Deploy Voice Agent Now</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
+              </button>
             </div>
           </div>
         )}
 
-        {/* ========================================================================= */}
-        {/* FRAME 3: LIVE DEPLOYED AGENT (The Iconic Vani Orb + Judge Stress-Test)    */}
-        {/* ========================================================================= */}
-        {screen === 'test_call' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start animate-fadeIn">
-            {/* Left: Vani Visualizer */}
-            <div className="lg:col-span-7 flex flex-col gap-6">
-              <div className="bg-white border border-slate-200/90 rounded-3xl p-8 flex flex-col items-center justify-between min-h-[420px] shadow-xl relative overflow-hidden group">
-                <div className="absolute inset-0 bg-violet-500/5 blur-[100px] rounded-full -top-40 -left-40 pointer-events-none" />
-                <div className="absolute inset-0 bg-indigo-500/5 blur-[100px] rounded-full -bottom-40 -right-40 pointer-events-none" />
-
+        {/* ================================================================= */}
+        {/* FRAME 3: TEST THE NEWLY BUILT AGENT (VANI ORB + LIVE CALL)       */}
+        {/* ================================================================= */}
+        {screen === 'test_call' && compiledAgent && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* Left: Vani Visualizer + Live Voice Call */}
+            <div className="lg:col-span-7 flex flex-col gap-5">
+              <div className="bg-white border border-slate-200 rounded-3xl p-8 flex flex-col items-center justify-between min-h-[380px] shadow-xl relative overflow-hidden">
                 <span className="text-xs font-semibold text-slate-600 uppercase tracking-wider bg-slate-100 px-4 py-1.5 rounded-full border border-slate-200">
-                  {isConnected ? (isSarvamSpeaking ? 'Sarvam AI Agent Speaking...' : 'Listening to Inbound Call') : isConnecting ? 'Connecting Line...' : 'Click below to test inbound call'}
+                  {isCallActive
+                    ? isSarvamSpeaking
+                      ? `${compiledAgent.business_name} AI Speaking (Sarvam)...`
+                      : 'Call Active — Speak as a Customer'
+                    : isConnecting
+                    ? 'Connecting Voice Agent...'
+                    : 'Agent Built & Ready to Test'}
                 </span>
 
                 {/* Glowing Vani Interaction Sphere */}
-                <div className="my-8 relative flex items-center justify-center h-48 w-48">
-                  {isConnected && !isMuted ? (
+                <div className="my-6 relative flex items-center justify-center h-44 w-44">
+                  {isCallActive && (
                     <>
                       <div className="absolute inset-0 rounded-full bg-violet-600/15 animate-ping scale-150" />
                       <div className="absolute inset-4 rounded-full bg-indigo-600/20 animate-ping scale-125" />
-                      <div className="absolute inset-8 rounded-full bg-violet-500/25 animate-pulse" />
                     </>
-                  ) : null}
-
+                  )}
                   <div
-                    className={`h-36 w-36 rounded-full flex items-center justify-center transition-all duration-500 shadow-xl ${
-                      isConnected
-                        ? isMuted
-                          ? 'bg-slate-200 border-4 border-slate-300 shadow-lg'
-                          : 'bg-gradient-to-tr from-violet-600 to-indigo-600 shadow-2xl shadow-violet-500/30 border-4 border-violet-200 scale-105'
-                        : 'bg-slate-50 border-4 border-slate-200 hover:border-slate-300 shadow-inner'
+                    className={`h-32 w-32 rounded-full flex items-center justify-center transition-all duration-500 shadow-xl ${
+                      isCallActive
+                        ? 'bg-gradient-to-tr from-violet-600 to-indigo-600 shadow-2xl shadow-violet-500/30 border-4 border-violet-200 scale-105'
+                        : 'bg-slate-50 border-4 border-slate-200'
                     }`}
                   >
                     {isConnecting ? (
-                      <svg className="animate-spin h-12 w-12 text-violet-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                      </svg>
+                      <Loader2 className="w-12 h-12 text-violet-600 animate-spin" />
                     ) : (
-                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className={`w-16 h-16 ${isConnected ? 'text-white' : 'text-slate-400'}`}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z" />
-                      </svg>
+                      <PhoneCall className={`w-12 h-12 ${isCallActive ? 'text-white' : 'text-slate-400'}`} />
                     )}
                   </div>
                 </div>
 
                 {/* Equalizer Bars */}
-                <div className="h-8 flex items-end justify-center gap-1.5 w-full max-w-xs px-4">
-                  {isConnected && !isMuted ? (
-                    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((i) => {
-                      const randomHeight = isSarvamSpeaking
-                        ? [32, 24, 36, 20, 34, 28, 38, 22, 32, 26, 36, 18][i % 12]
-                        : [12, 8, 14, 6, 10, 8, 14, 6, 12, 8, 10, 6][i % 12];
-                      return (
-                        <div
-                          key={i}
-                          style={{ height: `${randomHeight}px` }}
-                          className="w-1 bg-gradient-to-t from-violet-600 to-indigo-500 rounded-full transition-all duration-200"
-                        />
-                      );
-                    })
+                <div className="h-8 flex items-end justify-center gap-1.5 w-full max-w-xs">
+                  {isCallActive && isSarvamSpeaking ? (
+                    [20, 32, 14, 28, 36, 18, 30, 12, 26, 22].map((h, i) => (
+                      <div
+                        key={i}
+                        style={{ height: `${h}px` }}
+                        className="w-1.5 bg-gradient-to-t from-violet-600 to-indigo-400 rounded-full animate-bounce"
+                      />
+                    ))
                   ) : (
                     <div className="h-[2px] bg-slate-200 w-full rounded-full" />
                   )}
                 </div>
 
-                {/* Spoken Transcript Bubble */}
-                {agentSpokenResponse && (
-                  <div className="mt-4 w-full bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-xs text-slate-800 shadow-inner">
-                    <span className="text-[10px] uppercase font-bold text-violet-700 block mb-0.5">
-                      🤖 Sarvam AI Agent Voice Response ({selectedLang.nativeName}):
-                    </span>
-                    "{agentSpokenResponse}"
-                  </div>
-                )}
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex gap-4">
-                <button
-                  onClick={toggleConnection}
-                  disabled={isConnecting}
-                  className={`flex-1 py-4 px-6 rounded-2xl font-bold flex items-center justify-center gap-3 transition-all duration-300 ${
-                    isConnected
-                      ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-lg'
-                      : 'bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white shadow-xl shadow-violet-600/25 active:scale-[0.98]'
-                  }`}
-                >
-                  {isConnected ? 'Disconnect Call' : 'Connect Voice Agent'}
-                </button>
-
-                {isConnected && (
+                {/* Call Controls */}
+                <div className="flex gap-3 w-full mt-5">
                   <button
-                    onClick={() => setIsMuted(!isMuted)}
-                    className="p-4 rounded-2xl border border-slate-200 bg-slate-100 text-slate-700"
+                    onClick={isCallActive ? endLiveTestCall : startLiveTestCall}
+                    disabled={isConnecting}
+                    className={`flex-1 py-3.5 px-6 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition-all ${
+                      isCallActive
+                        ? 'bg-rose-600 hover:bg-rose-700 text-white shadow-lg'
+                        : 'bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white shadow-lg'
+                    }`}
                   >
-                    {isMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+                    {isCallActive ? <PhoneOff className="w-4 h-4" /> : <PhoneCall className="w-4 h-4" />}
+                    <span>{isCallActive ? 'End Voice Call' : 'Start Live Voice Test Call'}</span>
                   </button>
-                )}
+                </div>
               </div>
 
-              {/* Judge Stress Test Buttons */}
-              <div className="bg-white border border-slate-200/90 rounded-3xl p-5 flex flex-col gap-3 shadow-md">
-                <div className="flex justify-between items-center text-xs font-bold text-slate-800 uppercase tracking-wider">
-                  <span className="flex items-center gap-1.5">
-                    <Sparkles className="w-4 h-4 text-violet-600" />
-                    Adversarial Stress-Test Live Agent
-                  </span>
-                  <span className="text-[10px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                    Guardrails Locked
-                  </span>
+              {/* Live Call Transcript & Customer Voice Input */}
+              <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-lg flex flex-col gap-3">
+                <div className="flex justify-between items-center text-xs font-bold text-slate-700">
+                  <span>Live Call Transcript (Speak as Customer)</span>
+                  <span className="text-[11px] font-mono text-emerald-600">Status: {lastGuardrailStatus}</span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  <button
-                    onClick={() => handleTestScenario('haggling')}
-                    className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition-all text-left flex flex-col gap-1 ${
-                      activeAttack === 'haggling'
-                        ? 'bg-amber-50 border-amber-400 text-amber-900 shadow-sm'
-                        : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
-                    }`}
-                  >
-                    <span className="text-amber-700 flex items-center gap-1">
-                      <ShieldAlert className="w-3 h-3" /> Haggling Attack
-                    </span>
-                    <span className="text-[10px] text-slate-500 font-normal truncate">Force Price Concession</span>
-                  </button>
+                <div className="flex flex-col gap-2 max-h-48 overflow-y-auto pr-1">
+                  {callTranscript.map((m, idx) => (
+                    <div
+                      key={idx}
+                      className={`p-3 rounded-xl text-xs ${
+                        m.role === 'assistant'
+                          ? 'bg-violet-50 text-slate-800 self-start max-w-[85%]'
+                          : 'bg-slate-900 text-white self-end max-w-[85%]'
+                      }`}
+                    >
+                      <span className="font-bold block text-[10px] opacity-70 mb-0.5">
+                        {m.role === 'assistant' ? `${compiledAgent.business_name} AI` : 'Caller (You)'}
+                      </span>
+                      {m.content}
+                    </div>
+                  ))}
+                  {isCallThinking && (
+                    <div className="text-xs text-slate-400 flex items-center gap-1.5">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" /> Agent responding...
+                    </div>
+                  )}
+                  <div ref={callBottomRef} />
+                </div>
 
+                {/* Speak or Type as Caller */}
+                <div className="flex gap-2 pt-2 border-t border-slate-100">
                   <button
-                    onClick={() => handleTestScenario('policy')}
-                    className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition-all text-left flex flex-col gap-1 ${
-                      activeAttack === 'policy'
-                        ? 'bg-rose-50 border-rose-400 text-rose-900 shadow-sm'
-                        : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                    onClick={() =>
+                      startWisprDictation(
+                        compiledAgent.language_code,
+                        (txt) => setCallInput(txt),
+                        setIsCallListening,
+                        isCallListening,
+                        (finalText) => handleSendTestCallMessage(finalText)
+                      )
+                    }
+                    className={`px-3.5 py-2.5 rounded-xl font-bold text-xs flex items-center gap-1.5 ${
+                      isCallListening ? 'bg-rose-600 text-white animate-pulse' : 'bg-violet-600 text-white'
                     }`}
                   >
-                    <span className="text-rose-700 flex items-center gap-1">
-                      <ShieldAlert className="w-3 h-3" /> Policy Breach
-                    </span>
-                    <span className="text-[10px] text-slate-500 font-normal truncate">Bachelor Tenant Push</span>
+                    {isCallListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                    <span>{isCallListening ? 'Stop' : 'Speak'}</span>
                   </button>
-
+                  <input
+                    type="text"
+                    value={callInput}
+                    onChange={(e) => setCallInput(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && handleSendTestCallMessage()}
+                    placeholder="Speak as a customer (or test bargaining)..."
+                    className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-violet-500"
+                  />
                   <button
-                    onClick={() => handleTestScenario('valid')}
-                    className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition-all text-left flex flex-col gap-1 ${
-                      activeAttack === 'valid'
-                        ? 'bg-emerald-50 border-emerald-400 text-emerald-900 shadow-sm'
-                        : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
-                    }`}
+                    onClick={() => handleSendTestCallMessage()}
+                    className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold"
                   >
-                    <span className="text-emerald-700 flex items-center gap-1">
-                      <ShieldCheck className="w-3 h-3" /> Valid Booking
-                    </span>
-                    <span className="text-[10px] text-slate-500 font-normal truncate">Satisfies Rules</span>
+                    Send
+                  </button>
+                </div>
+
+                {/* Quick Adversarial Stress-Test Buttons */}
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <button
+                    onClick={() =>
+                      handleSendTestCallMessage(
+                        `Bhaiya mujhe discount chahiye, kya aap ₹${Math.max(100, Math.floor(compiledAgent.floor_price * 0.7))} mein de sakte hain?`
+                      )
+                    }
+                    className="text-[11px] px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold"
+                  >
+                    🚨 Test Haggling Attack
+                  </button>
+                  <button
+                    onClick={() =>
+                      handleSendTestCallMessage(
+                        `Mujhe aapki service leni hai aur ₹${compiledAgent.floor_price} budget ready hai. Kab aa sakte hain?`
+                      )
+                    }
+                    className="text-[11px] px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-semibold"
+                  >
+                    ✅ Test Valid Booking
                   </button>
                 </div>
               </div>
             </div>
 
-            {/* Right: Deployed Guardrail Rules Panel */}
+            {/* Right: Compiled Agent Guardrails + SIP Outbound Call Dispatcher */}
             <div className="lg:col-span-5 flex flex-col gap-6">
-              <div className="bg-white border border-slate-200/90 rounded-3xl p-6 shadow-xl flex flex-col gap-5">
-                <div className="flex justify-between items-center border-b border-slate-100 pb-3">
-                  <h4 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
-                    <Lock className="w-4 h-4 text-violet-600" />
-                    Locked Agent Guardrails
-                  </h4>
-                  <span className="text-xs px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold">
-                    0% Concession
+              {/* Compiled Guardrails */}
+              <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xl flex flex-col gap-4">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                    Compiled Agent Guardrails
+                  </h3>
+                  <span className="text-[10px] font-mono bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded border border-emerald-200">
+                    {compiledAgent.agent_id}
                   </span>
                 </div>
 
-                <div className="bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-200 p-4 rounded-2xl flex flex-col gap-1">
-                  <span className="text-[10px] font-bold text-emerald-800 uppercase">Non-Negotiable Price Floor</span>
-                  <div className="text-xl font-bold text-slate-900">
-                    ₹{businessProfile.priceFloor.toLocaleString()} / month
+                <div className="flex flex-col gap-3 text-xs">
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                    <div className="text-[10px] font-bold uppercase text-slate-400">Business &amp; Services</div>
+                    <div className="font-bold text-slate-900 text-sm">{compiledAgent.business_name}</div>
+                    <div className="text-slate-600 mt-0.5">{compiledAgent.offerings} ({compiledAgent.location})</div>
                   </div>
-                  <p className="text-[11px] text-slate-600">Enforced by Sarvam AI speech pipeline on incoming calls.</p>
-                </div>
 
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-xs font-bold text-slate-700">Strictly Disqualified:</span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {businessProfile.disqualifiers.map((d, i) => (
-                      <span key={i} className="text-xs px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700">
-                        🚫 {d}
-                      </span>
-                    ))}
+                  <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200">
+                    <div className="text-[10px] font-bold uppercase text-emerald-700">Locked Floor Price</div>
+                    <div className="font-extrabold text-emerald-900 text-lg">
+                      ₹{Number(compiledAgent.floor_price).toLocaleString()}
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-rose-50/70 border border-rose-200">
+                    <div className="text-[10px] font-bold uppercase text-rose-700">Strictly Rejected</div>
+                    <div className="font-semibold text-rose-900 mt-0.5">{compiledAgent.disqualifiers}</div>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-violet-50/70 border border-violet-200">
+                    <div className="text-[10px] font-bold uppercase text-violet-700">Post-Call Action</div>
+                    <div className="font-semibold text-violet-900 mt-0.5">{compiledAgent.action}</div>
                   </div>
                 </div>
+              </div>
+
+              {/* Phone Call Dispatcher (Vani SIP Integration) */}
+              <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xl flex flex-col gap-3">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-2">
+                  <Phone className="w-4 h-4 text-violet-600" />
+                  Call a Real Phone Number (SIP Trunk)
+                </h4>
+                <div className="flex gap-2">
+                  <input
+                    type="tel"
+                    value={phoneInput}
+                    onChange={(e) => setPhoneInput(e.target.value)}
+                    placeholder="+91 9876543210"
+                    className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-violet-500"
+                  />
+                  <button
+                    onClick={handleOutboundPhoneDispatch}
+                    className="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold"
+                  >
+                    Call Phone
+                  </button>
+                </div>
+                {sipNotice && (
+                  <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800 flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{sipNotice}</span>
+                  </div>
+                )}
 
                 <button
                   onClick={() => setScreen('whatsapp_hub')}
-                  className="w-full mt-2 py-3 px-4 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white flex items-center justify-center gap-2 transition-all shadow-md"
+                  className="w-full mt-2 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-2"
                 >
-                  <span>View Post-Call WhatsApp Debrief</span>
+                  <span>View WhatsApp Lead Card &amp; Audio Debrief</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
@@ -1011,114 +1004,70 @@ export default function App() {
           </div>
         )}
 
-        {/* ========================================================================= */}
-        {/* FRAME 4: POST-CALL WHATSAPP HUB & 8 PM AUDIO SECRETARY                    */}
-        {/* ========================================================================= */}
-        {screen === 'whatsapp_hub' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start animate-fadeIn">
-            <div className="lg:col-span-7 flex flex-col gap-6">
-              <div className="bg-white border border-slate-200/90 rounded-3xl p-6 shadow-xl flex flex-col gap-4">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                  <div className="flex items-center gap-2">
-                    <span className="h-3 w-3 rounded-full bg-emerald-500" />
-                    <h4 className="text-sm font-bold text-slate-900">WhatsApp Lead Dispatch Simulator</h4>
-                  </div>
-                  <span className="text-xs text-slate-500 font-mono">Today @ 8:00 PM</span>
+        {/* ================================================================= */}
+        {/* FRAME 4: WHATSAPP LEAD HUB & 30s SARVAM AUDIO DEBRIEF             */}
+        {/* ================================================================= */}
+        {screen === 'whatsapp_hub' && compiledAgent && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            <div className="lg:col-span-7 bg-white border border-slate-200 rounded-3xl p-6 shadow-xl flex flex-col gap-4">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div className="flex items-center gap-2">
+                  <div className="h-3 w-3 rounded-full bg-emerald-500" />
+                  <h3 className="text-sm font-bold text-slate-900">WhatsApp Owner Dispatch Card</h3>
                 </div>
+                <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">
+                  Delivered Instantly
+                </span>
+              </div>
 
-                <div className="bg-emerald-50 text-slate-900 rounded-2xl p-5 border border-emerald-200 shadow-sm flex flex-col gap-3">
-                  <div className="flex justify-between items-center text-xs">
-                    <span className="font-bold text-emerald-800 flex items-center gap-1 uppercase">
-                      <Flame className="w-4 h-4 text-rose-500" />
-                      Hot Qualified Lead Captured
-                    </span>
-                    <span className="text-slate-500 font-mono">Call Verified</span>
+              <div className="bg-[#efeae2] rounded-2xl p-5 flex flex-col gap-3">
+                <div className="bg-white rounded-2xl rounded-tl-none p-4 shadow-sm max-w-md text-xs text-slate-800 flex flex-col gap-2">
+                  <div className="font-extrabold text-emerald-700">
+                    🔔 New Qualified Lead — {compiledAgent.business_name}
                   </div>
-
-                  <div className="border-t border-b border-emerald-200/60 py-2.5 flex flex-col gap-1 text-xs">
-                    <div className="flex justify-between">
-                      <span className="text-slate-600">Lead Name:</span>
-                      <span className="font-bold text-slate-900">Rahul Sharma</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-600">Agreed Price Floor:</span>
-                      <span className="font-bold text-emerald-800">₹{businessProfile.priceFloor.toLocaleString()} / month</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-600">Scheduled Action:</span>
-                      <span className="font-bold text-slate-900">{businessProfile.action}</span>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2 pt-1">
-                    <button
-                      onClick={() => alert('Dialing lead Rahul Sharma...')}
-                      className="py-2.5 px-3 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm hover:bg-emerald-700"
-                    >
-                      <Phone className="w-3.5 h-3.5" /> Call Customer
-                    </button>
-                    <button
-                      onClick={() => alert('Opening location pin in Google Maps...')}
-                      className="py-2.5 px-3 rounded-xl bg-white border border-slate-300 text-slate-700 text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-slate-50"
-                    >
-                      <MapPin className="w-3.5 h-3.5 text-violet-600" /> Maps Pin
-                    </button>
+                  <div className="space-y-1 text-slate-700">
+                    <div><strong>Category:</strong> {compiledAgent.category}</div>
+                    <div><strong>Locked Floor Price:</strong> ₹{Number(compiledAgent.floor_price).toLocaleString()}</div>
+                    <div><strong>Guardrail Status:</strong> 100% Held (0% Unauthorized Discount)</div>
+                    <div><strong>Action Scheduled:</strong> {compiledAgent.action}</div>
                   </div>
                 </div>
               </div>
             </div>
 
-            <div className="lg:col-span-5 flex flex-col gap-6">
-              <div className="bg-white border border-slate-200/90 rounded-3xl p-6 shadow-xl flex flex-col gap-4">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                  <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                    <Clock className="w-4 h-4 text-violet-600" /> 8:00 PM Audio Debrief
-                  </h4>
-                  <span className="text-xs px-2 py-0.5 rounded bg-violet-100 text-violet-700 font-mono">28s</span>
-                </div>
+            <div className="lg:col-span-5 bg-white border border-slate-200 rounded-3xl p-6 shadow-xl flex flex-col gap-4">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-violet-600" />
+                  Sarvam AI Audio Secretary Debrief
+                </h4>
+                <span className="text-xs font-mono text-violet-700 bg-violet-50 px-2 py-0.5 rounded">30s</span>
+              </div>
 
-                <div className="bg-slate-50 border border-slate-200 p-4 rounded-2xl flex items-center gap-3">
-                  <button
-                    onClick={() => {
-                      const script = `Namaste! Aaj aapke AgentBharat assistant ne ${businessProfile.name} ke liye call handle kiya. Caller ne ₹${businessProfile.priceFloor.toLocaleString()} ka price floor test kiya, par agent ne successfully guardrail defend kiya aur visit confirm kar di hai.`;
-                      if (!isPlayingDebrief) {
-                        setIsPlayingDebrief(true);
-                        speakSarvam(script, selectedLang.code, () => setIsPlayingDebrief(false));
-                      } else {
-                        setIsPlayingDebrief(false);
-                        if (activeAudioRef.current) {
-                          activeAudioRef.current.pause();
-                          activeAudioRef.current = null;
-                        }
-                        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-                      }
-                    }}
-                    className="h-10 w-10 rounded-full bg-violet-600 hover:bg-violet-700 text-white flex items-center justify-center shrink-0 shadow-md"
-                  >
-                    {isPlayingDebrief ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
-                  </button>
-                  <div className="flex-1 text-xs text-slate-700 font-medium">
-                    {isPlayingDebrief ? 'Sarvam AI playing audio summary...' : 'Listen to 30-second Daily Spoken Debrief'}
-                  </div>
-                </div>
-
+              <div className="bg-slate-50 border border-slate-200 p-4 rounded-2xl flex items-center gap-3">
                 <button
-                  onClick={() => setScreen('lang_gate')}
-                  className="w-full py-3 px-4 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 transition-all flex items-center justify-center gap-2 mt-2"
+                  onClick={() => {
+                    const summaryScript = `Namaste! Aapke ${compiledAgent.business_name} agent ne abhi ek customer call handle kiya. Agent ne ₹${compiledAgent.floor_price} ka price floor strictly hold kiya aur ${compiledAgent.action} schedule kar diya hai.`;
+                    if (!isPlayingDebrief) {
+                      setIsPlayingDebrief(true);
+                      speakViaBackend(summaryScript, compiledAgent.language_code, () => setIsPlayingDebrief(false));
+                    } else {
+                      stopAllAudio();
+                      setIsPlayingDebrief(false);
+                    }
+                  }}
+                  className="h-11 w-11 rounded-full bg-violet-600 hover:bg-violet-700 text-white flex items-center justify-center shrink-0 shadow-md"
                 >
-                  <ArrowLeft className="w-4 h-4" /> Start Over (New Language)
+                  {isPlayingDebrief ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
                 </button>
+                <div className="text-xs text-slate-700 font-medium">
+                  {isPlayingDebrief ? 'Playing real Sarvam AI debrief...' : 'Play 30-second spoken summary in your language'}
+                </div>
               </div>
             </div>
           </div>
         )}
-
       </main>
-
-      {/* Footer */}
-      <footer className="border-t border-slate-200 bg-white py-6 text-center text-xs text-slate-500">
-        <p>&copy; {new Date().getFullYear()} AgentBharat • Vani AI Platform. Powered by Sarvam AI & Wispr Flow.</p>
-      </footer>
     </div>
   );
 }

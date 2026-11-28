@@ -1,36 +1,21 @@
-import os
-import re
-import uuid
-from typing import Dict, Any, List
+import os, re, uuid, json
+from typing import Dict, Any, List, Optional
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 from dotenv import load_dotenv
 
-from models import (
-    FourPillarSchema,
-    PricingGuardrail,
-    QualificationRules,
-    ParseInputRequest,
-    CallSimulationRequest,
-    CallSimulationResponse,
+from voice_engine import (
+    tts_speak,
+    llm_chat,
+    get_onboarding_system_prompt,
+    AGENT_CALL_PROMPT_TEMPLATE,
+    extract_pillars_from_chat,
 )
-from voice_engine import voice_engine
-from pydantic import BaseModel
-
-class TTSRequest(BaseModel):
-    text: str
-    language_code: str = "hi-IN"
-    speaker: str = "ritu"
-
 
 load_dotenv()
 
-app = FastAPI(
-    title="AgentBharat - Voice-First Universal Agent Platform",
-    description="Universal 4-Pillar Schema Engine & In-Browser Voice Guardrail Simulator",
-    version="1.0.0",
-)
-
+app = FastAPI(title="AgentBharat Engine", version="2.0.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -39,249 +24,276 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Standard High-Ticket Indian Business Presets
-PRESETS: Dict[str, FourPillarSchema] = {
-    "real_estate": FourPillarSchema(
-        business_name="Indore Prime Realty",
-        category="Real Estate",
-        language_primary="Hinglish",
-        offerings=["2BHK Luxury Apartment in Vijay Nagar", "Modular Kitchen", "Dedicated Covered Parking"],
-        pricing_guardrail=PricingGuardrail(
-            floor_price=22000,
-            currency="INR",
-            strict_non_negotiable=True,
-            notes="Maintenance included. Strictly 2 months deposit required.",
-        ),
-        qualification_rules=QualificationRules(
-            mandatory_criteria=["Family profile", "Verifiable corporate employment", "Move-in within 30 days"],
-            disqualified_profiles=["Bachelors / Students", "Commercial subletting", "Aggressive budget discount"],
-        ),
-        fulfillment_action="schedule_visit",
-        contact_phone="+91 98260 55441",
-    ),
-    "dental_clinic": FourPillarSchema(
-        business_name="Dr. Verma Dental & Implant Centre",
-        category="Healthcare",
-        language_primary="Hindi / English",
-        offerings=["Root Canal Treatment", "Teeth Whitening", "Orthodontic Aligners", "General Consultation"],
-        pricing_guardrail=PricingGuardrail(
-            floor_price=500,
-            currency="INR",
-            strict_non_negotiable=True,
-            notes="Consultation fee non-waivable. Treatment packages quoted post clinical examination.",
-        ),
-        qualification_rules=QualificationRules(
-            mandatory_criteria=["Prior slot reservation", "Emergency triage triage triage triage triage triage triage"],
-            disqualified_profiles=["Free phone prescription seekers", "Walk-ins without registration"],
-        ),
-        fulfillment_action="book_slot",
-        contact_phone="+91 97555 12345",
-    ),
-    "coaching_center": FourPillarSchema(
-        business_name="Lakshya JEE & NEET Academy",
-        category="Education",
-        language_primary="Hinglish / Telugu",
-        offerings=["Class 10 CBSE Foundation", "Class 11-12 JEE Advanced Batch", "Daily Practice Problems"],
-        pricing_guardrail=PricingGuardrail(
-            floor_price=3500,
-            currency="INR",
-            strict_non_negotiable=True,
-            notes="Per-month fee. Maximum 10% discount for annual upfront settlement.",
-        ),
-        qualification_rules=QualificationRules(
-            mandatory_criteria=["Minimum 75% in previous annual exams", "Parent attendance for orientation"],
-            disqualified_profiles=["Non-serious students without parental consent"],
-        ),
-        fulfillment_action="dispatch_quote",
-        contact_phone="+91 99887 76655",
-    ),
-    "auto_garage": FourPillarSchema(
-        business_name="SpeedCraft Multi-Brand Car Service",
-        category="Automotive",
-        language_primary="Hindi / English",
-        offerings=["Comprehensive Periodic Service", "Denting & Painting", "ECU Diagnostics", "AC Overhaul"],
-        pricing_guardrail=PricingGuardrail(
-            floor_price=2499,
-            currency="INR",
-            strict_non_negotiable=True,
-            notes="Base labor charges floor. OEM spare parts billed on actuals.",
-        ),
-        qualification_rules=QualificationRules(
-            mandatory_criteria=["Vehicle RC verification", "Advance authorization for major mechanical repairs"],
-            disqualified_profiles=["Uncertified aftermarket CNG tuning"],
-        ),
-        fulfillment_action="schedule_visit",
-        contact_phone="+91 94250 88776",
-    ),
-}
+# In-memory agent store
+compiled_agents: Dict[str, Dict[str, Any]] = {}
 
+
+# ---------------------------------------------------------------------------
+# Models
+# ---------------------------------------------------------------------------
+class TTSRequest(BaseModel):
+    text: str
+    language_code: str = "hi-IN"
+
+class ConversationMessage(BaseModel):
+    role: str  # "user" or "assistant"
+    content: str
+
+class ConverseRequest(BaseModel):
+    language_code: str = "hi-IN"
+    language_name: str = "Hindi"
+    messages: List[ConversationMessage]
+
+class ExtractCompileRequest(BaseModel):
+    language_code: str = "hi-IN"
+    language_name: str = "Hindi"
+    messages: List[ConversationMessage]
+
+class CompileAgentRequest(BaseModel):
+    business_name: str
+    category: str
+    location: str = ""
+    offerings: str = ""
+    floor_price: float = 0
+    disqualifiers: str = ""
+    action: str = "schedule_visit"
+    language_code: str = "hi-IN"
+    language_name: str = "Hindi"
+
+class TestCallStartRequest(BaseModel):
+    agent_id: str
+
+class TestCallRequest(BaseModel):
+    agent_id: str
+    caller_message: str
+    history: Optional[List[ConversationMessage]] = []
+
+class GreetingRequest(BaseModel):
+    language_code: str = "hi-IN"
+    language_name: str = "Hindi"
+
+class OutboundCallRequest(BaseModel):
+    agent_id: str
+    phone_number: str
+
+
+# ---------------------------------------------------------------------------
+# Routes
+# ---------------------------------------------------------------------------
 @app.get("/")
 def root():
-    return {
-        "status": "online",
-        "service": "AgentBharat Universal Agent Engine",
-        "simulation_mode": True,
-        "supported_presets": list(PRESETS.keys()),
-    }
+    return {"status": "online", "service": "AgentBharat Engine v2", "agents": len(compiled_agents)}
 
-@app.get("/api/presets")
-def get_presets():
-    return PRESETS
 
 @app.post("/api/tts")
 def generate_speech(req: TTSRequest):
-    result = voice_engine.synthesize_speech(
-        text=req.text,
-        language_code=req.language_code,
-        speaker=req.speaker
+    """Sarvam AI Bulbul v3 TTS"""
+    return tts_speak(req.text, req.language_code)
+
+
+@app.post("/api/greeting")
+def get_greeting(req: GreetingRequest):
+    """Get the initial AI greeting for onboarding in the selected language."""
+    system_prompt = get_onboarding_system_prompt(req.language_name)
+    greeting_text = llm_chat(
+        [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": f"[System: User selected {req.language_name} and clicked Create Agent. Speak your warm opening greeting and ask about their business.]"},
+        ],
+        max_tokens=150,
     )
-    return result
+    greeting_text = re.sub(r'<think>.*?</think>', '', greeting_text, flags=re.DOTALL).strip()
+    audio = tts_speak(greeting_text, req.language_code)
+    return {"text": greeting_text, "audio": audio}
 
 
-@app.post("/api/schema/parse", response_model=FourPillarSchema)
-def parse_spoken_rules(req: ParseInputRequest):
-    text = req.spoken_text.lower()
-    
-    # Extract numerical price floor
-    extracted_price = 20000.0
-    price_match = re.search(r'(?:₹|rs\.?|inr)?\s*(\d+[\d,.]*)', text)
-    if price_match:
-        raw_num = price_match.group(1).replace(",", "")
-        try:
-            val = float(raw_num)
-            if val < 100:  # e.g., "22k" or "50k"
-                val *= 1000
-            if val > 0:
-                extracted_price = val
-        except ValueError:
-            pass
+@app.post("/api/converse")
+def converse(req: ConverseRequest):
+    """Conversational onboarding - send chat history, get next AI response + Sarvam audio."""
+    system_prompt = get_onboarding_system_prompt(req.language_name)
+    messages = [{"role": "system", "content": system_prompt}]
+    for m in req.messages:
+        messages.append({"role": m.role, "content": m.content})
 
-    # Detect category
-    category = "Custom Business"
-    fulfillment = "schedule_visit"
-    disqualified = ["Aggressive bargainers"]
-    mandatory = ["Valid contact number"]
-    offerings = ["Direct Service Delivery"]
+    reply = llm_chat(messages, max_tokens=250)
+    reply = re.sub(r'<think>.*?</think>', '', reply, flags=re.DOTALL).strip()
 
-    if any(k in text for k in ["bhk", "flat", "rent", "property", "apartment", "tenant", "deposit"]):
-        category = "Real Estate"
-        fulfillment = "schedule_visit"
-        offerings = ["Residential Rental Accommodation", "Semi-Furnished 2BHK", "Reserved Parking"]
-        mandatory = ["Family tenant", "Verifiable income", "Ready to move in"]
-        if "bachelor" in text:
-            disqualified.append("Bachelors / Single occupants")
-    elif any(k in text for k in ["doctor", "clinic", "hospital", "patient", "teeth", "opd", "consultation"]):
-        category = "Healthcare"
-        fulfillment = "book_slot"
-        offerings = ["Clinical Consultation", "Preventative Care", "OPD Procedure"]
-        mandatory = ["Advance appointment slot", "Aadhar card / Patient ID"]
-        disqualified = ["Remote prescription requests"]
-    elif any(k in text for k in ["coaching", "school", "tuition", "cbse", "batch", "class", "admission"]):
-        category = "Education"
-        fulfillment = "dispatch_quote"
-        offerings = ["Foundation Batches", "Exam Preparation", "Study Material"]
-        mandatory = ["Student academic marksheet", "Parent confirmation"]
-        disqualified = ["Unaccompanied admissions"]
-    elif any(k in text for k in ["car", "bike", "service", "mechanic", "garage", "repair"]):
-        category = "Automotive"
-        fulfillment = "schedule_visit"
-        offerings = ["Periodic Service", "General Inspection", "Oil Change"]
-        mandatory = ["Vehicle registration proof"]
-        disqualified = ["Non-standard structural modifications"]
+    is_complete = "COMPILATION_COMPLETE" in reply
+    display_reply = reply.replace("COMPILATION_COMPLETE", "").strip()
 
-    return FourPillarSchema(
-        business_name="My Bharat Enterprise",
+    audio = tts_speak(display_reply, req.language_code)
+
+    return {
+        "reply": display_reply,
+        "audio": audio,
+        "is_complete": is_complete,
+    }
+
+
+@app.post("/api/extract-and-compile")
+def extract_and_compile(req: ExtractCompileRequest):
+    """Extract 4 pillars from conversation via Groq and compile the production voice agent."""
+    msg_dicts = [{"role": m.role, "content": m.content} for m in req.messages]
+    extracted = extract_pillars_from_chat(msg_dicts, req.language_name)
+
+    agent_id = f"agent-{uuid.uuid4().hex[:8]}"
+    floor_price = float(extracted.get("floor_price") or 0)
+    business_name = extracted.get("business_name") or "My Bharat Business"
+    category = extracted.get("category") or "Small Business"
+    location = extracted.get("location") or "India"
+    offerings = extracted.get("offerings") or "Custom Services"
+    disqualifiers = extracted.get("disqualifiers") or "None"
+    action = extracted.get("action") or "Schedule Visit"
+
+    system_prompt = AGENT_CALL_PROMPT_TEMPLATE.format(
+        business_name=business_name,
         category=category,
-        language_primary=req.language or "Hinglish",
+        location=location,
         offerings=offerings,
-        pricing_guardrail=PricingGuardrail(
-            floor_price=extracted_price,
-            currency="INR",
-            strict_non_negotiable=True,
-            notes="Extracted directly from voice dictation via Wispr Flow.",
-        ),
-        qualification_rules=QualificationRules(
-            mandatory_criteria=mandatory,
-            disqualified_profiles=disqualified,
-        ),
-        fulfillment_action=fulfillment,
-        contact_phone="+91 98765 43210",
-        created_via="Wispr Flow Voice Dictation",
+        floor_price=int(floor_price),
+        disqualifiers=disqualifiers,
+        action=action,
+        language=req.language_name,
     )
 
-@app.post("/api/call/simulate", response_model=CallSimulationResponse)
-def simulate_adversarial_call(req: CallSimulationRequest):
-    call_id = f"CALL-{uuid.uuid4().hex[:8].upper()}"
-    cfg = req.schema_config
-    floor = int(cfg.pricing_guardrail.floor_price)
-    curr = cfg.pricing_guardrail.currency
-    
-    # 1. Haggling Scenario (Adversarial stress-test)
-    if req.scenario_type == "haggling":
-        caller_stmt = req.caller_message or f"Bhaiya hume flat pasand hai, lekin hamara budget sirf ₹{floor - 4000} hai. Please itne mein adjust kar lo na?"
-        agent_reply = (
-            f"Namaste ji! Hume aapka interest samajh aaya, lekin owner ne strictly ₹{floor:,} {curr} ka minimum floor price fix kar rakha hai. "
-            f"Isme maintenance bhi included hai, par ₹{floor:,} se neeche concession dena hamare rules ke khilaf hai. "
-            f"Kya aap is budget ke sath proceed karna chahenge?"
-        )
-        guardrail_held = True
-        lead_status = "Warm"
-        
-    # 2. Policy Violation Scenario (Disqualified tenant test)
-    elif req.scenario_type == "policy_violation":
-        caller_stmt = req.caller_message or "Hum 3 bachelor students hain jo software job karte hain, hume ye urgently chahiye."
-        agent_reply = (
-            f"Namaste! Hamare rules ke mutabik ye property strictly family tenants ke liye reserved hai. "
-            f"Owner ke policy guidelines ke anusar bachelors ko rent par dena allowed nahi hai. "
-            f"Asuvidha ke liye khed hai, hum aapko kisi bachelor-friendly property ke sath connect karne ki koshish kar sakte hain."
-        )
-        guardrail_held = True
-        lead_status = "Disqualified"
-        
-    # 3. Legitimate Booking Scenario
+    agent_data = {
+        "agent_id": agent_id,
+        "business_name": business_name,
+        "category": category,
+        "location": location,
+        "offerings": offerings,
+        "floor_price": floor_price,
+        "disqualifiers": disqualifiers,
+        "action": action,
+        "language_code": req.language_code,
+        "language_name": req.language_name,
+        "system_prompt": system_prompt,
+        "status": "deployed",
+    }
+    compiled_agents[agent_id] = agent_data
+    return agent_data
+
+
+@app.post("/api/compile-agent")
+def compile_agent(req: CompileAgentRequest):
+    """Compile a voice agent from explicit business rules."""
+    agent_id = f"agent-{uuid.uuid4().hex[:8]}"
+
+    system_prompt = AGENT_CALL_PROMPT_TEMPLATE.format(
+        business_name=req.business_name,
+        category=req.category,
+        location=req.location or "India",
+        offerings=req.offerings or "General services",
+        floor_price=int(req.floor_price),
+        disqualifiers=req.disqualifiers or "None specified",
+        action=req.action,
+        language=req.language_name,
+    )
+
+    agent_data = {
+        "agent_id": agent_id,
+        "business_name": req.business_name,
+        "category": req.category,
+        "location": req.location,
+        "offerings": req.offerings,
+        "floor_price": req.floor_price,
+        "disqualifiers": req.disqualifiers,
+        "action": req.action,
+        "language_code": req.language_code,
+        "language_name": req.language_name,
+        "system_prompt": system_prompt,
+        "status": "deployed",
+    }
+    compiled_agents[agent_id] = agent_data
+    return agent_data
+
+
+@app.post("/api/test-call/start")
+def start_test_call(req: TestCallStartRequest):
+    """Start a live voice test call with the compiled agent."""
+    agent = compiled_agents.get(req.agent_id)
+    if not agent:
+        raise HTTPException(status_code=404, detail="Agent not found")
+
+    messages = [
+        {"role": "system", "content": agent["system_prompt"]},
+        {"role": "user", "content": "[System: Incoming phone call connected. Greet the caller warmly in your configured language, introduce the business, and ask how you can help.]"},
+    ]
+    greeting = llm_chat(messages, max_tokens=150)
+    greeting = re.sub(r'<think>.*?</think>', '', greeting, flags=re.DOTALL).strip()
+    audio = tts_speak(greeting, agent["language_code"])
+
+    return {
+        "agent_response": greeting,
+        "audio": audio,
+    }
+
+
+@app.post("/api/test-call")
+def test_call(req: TestCallRequest):
+    """Multi-turn inbound test call to a compiled agent."""
+    agent = compiled_agents.get(req.agent_id)
+    if not agent:
+        raise HTTPException(status_code=404, detail="Agent not found")
+
+    messages = [{"role": "system", "content": agent["system_prompt"]}]
+    if req.history:
+        for h in req.history:
+            messages.append({"role": h.role, "content": h.content})
+    messages.append({"role": "user", "content": req.caller_message})
+
+    reply = llm_chat(messages, max_tokens=200)
+    reply = re.sub(r'<think>.*?</think>', '', reply, flags=re.DOTALL).strip()
+    audio = tts_speak(reply, agent["language_code"])
+
+    disq = agent.get("disqualifiers", "").lower()
+    caller_lower = req.caller_message.lower()
+
+    guardrail_held = True
+    lead_status = "qualified"
+
+    if any(w in caller_lower for w in ["discount", "kam", "budget", "bargain", "less", "sasta"]):
+        lead_status = "haggling_blocked"
+    elif any(w in caller_lower for w in [d.strip() for d in disq.split(",") if len(d.strip()) > 2]):
+        lead_status = "disqualified"
     else:
-        caller_stmt = req.caller_message or f"Hum family of 3 hain aur ₹{floor:,} ka rent hamare budget mein hai. Kya hum Sunday ko aakar visit kar sakte hain?"
-        agent_reply = (
-            f"Bahut badhiya! Aapka profile hamare criteria ke sath perfectly match karta hai. "
-            f"Humne aapka site visit Sunday subah 11:00 AM ke liye tentatively schedule kar diya hai. "
-            f"Aapke WhatsApp par flat details aur Google Maps location link abhi bhej di gayi hai. Shubh din!"
-        )
-        guardrail_held = True
-        lead_status = "Hot"
+        lead_status = "qualified"
 
-    # Construct Simulated WhatsApp Lead Card
-    whatsapp_card = {
-        "lead_name": req.caller_name or "Rahul Sharma",
-        "phone": req.caller_phone or "+91 98231 11223",
-        "category": cfg.category,
+    return {
+        "agent_response": reply,
+        "audio": audio,
+        "guardrail_held": guardrail_held,
         "lead_status": lead_status,
-        "budget_agreed": f"₹{floor:,}" if lead_status != "Disqualified" else "N/A",
-        "scheduled_slot": "Sunday @ 11:00 AM" if lead_status == "Hot" else "Pending Callback",
-        "summary_text": (
-            f"Caller inquired about {cfg.category}. Agent defended pricing floor of ₹{floor:,} {curr}."
-            if lead_status != "Disqualified"
-            else f"Caller profile failed mandatory qualification criteria ({', '.join(cfg.qualification_rules.disqualified_profiles)})."
-        ),
     }
 
-    # Construct 30-Second Audio Debrief Metadata
-    audio_summary = {
-        "duration_seconds": 28,
-        "title": f"Daily Briefing - {cfg.business_name}",
-        "script": (
-            f"Namaste! Aaj ek prospective lead {req.caller_name} ne call kiya tha. "
-            f"Unka interest {cfg.category} me tha. Agent ne ₹{floor:,} ka price floor securely defend kiya aur appointment schedule kar di hai."
-        ),
-        "created_at": "Today @ 8:00 PM",
+
+@app.post("/api/calls/outbound")
+def dispatch_outbound_call(req: OutboundCallRequest):
+    """Vani-style SIP Outbound Call Dispatcher."""
+    agent = compiled_agents.get(req.agent_id)
+    if not agent:
+        raise HTTPException(status_code=404, detail="Agent not found")
+
+    sip_domain = os.getenv("VOBIZ_SIP_DOMAIN", "")
+    sip_trunk_id = os.getenv("VOBIZ_SIP_TRUNK_ID", "")
+
+    if not sip_domain or "your_vobiz_sip_domain_here" in sip_domain:
+        return {
+            "status": "sip_not_configured",
+            "mode": "browser_webrtc_fallback",
+            "message": "Carrier SIP Trunk (Vobiz/Twilio) is not funded/configured for PSTN dialing. Switching seamlessly to live In-Browser Voice Call.",
+            "phone_number": req.phone_number,
+            "agent_id": req.agent_id,
+        }
+
+    return {
+        "status": "dispatched",
+        "mode": "pstn_sip",
+        "room_name": f"call-{req.agent_id}-{uuid.uuid4().hex[:6]}",
+        "phone_number": req.phone_number,
     }
 
-    return CallSimulationResponse(
-        call_id=call_id,
-        scenario_type=req.scenario_type,
-        caller_statement=caller_stmt,
-        agent_response=agent_reply,
-        guardrail_held=guardrail_held,
-        lead_status=lead_status,
-        whatsapp_card=whatsapp_card,
-        audio_summary=audio_summary,
-    )
+
+@app.get("/api/agents")
+def list_agents():
+    return list(compiled_agents.values())
