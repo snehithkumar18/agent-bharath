@@ -110,7 +110,7 @@ interface CompiledAgent {
 const BUILD_STEPS = [
   '🔍 Understanding your business data & uploaded documents...',
   '🛡️ Structuring 4-Pillar Guardrails & Pricing Floor...',
-  '🎙️ Configuring Sarvam AI Bulbul v3 Voice & Call Script...',
+  '🎙️ Configuring Agent Bharath Voice & Call Script...',
   '📞 Preparing Outbound & Inbound Calling Engine...',
 ];
 
@@ -830,10 +830,10 @@ export default function App() {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-lg font-extrabold text-slate-900 tracking-tight">
-                AGENT BHARAT <span className="text-violet-600">• VANI AI</span>
+                AGENT BHARATH
               </h1>
               <span className="text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full bg-violet-100 text-violet-700 border border-violet-200">
-                Sarvam Bulbul v3 + Wispr Flow
+                Voice-First AI
               </span>
             </div>
             <p className="text-[11px] text-slate-500 font-medium">
@@ -857,7 +857,7 @@ export default function App() {
             }`}
           >
             <Volume2 className="w-3.5 h-3.5" />
-            {sarvamEnabled ? 'Sarvam Voice: ON' : 'Credit Saver: Text Only'}
+            {sarvamEnabled ? 'Voice Audio: ON' : 'Credit Saver: Text Only'}
           </button>
 
           {authUser && (
@@ -1161,7 +1161,7 @@ export default function App() {
                 Choose Your Language / अपनी भाषा चुनें
               </h2>
               <p className="text-sm text-slate-500 max-w-xl">
-                Select your spoken language below, then click <strong>Create Agent</strong>. Our conversational AI will talk to you in your mother tongue using <strong>Sarvam AI</strong> and listen via <strong>Wispr Flow</strong>.
+                Select your spoken language below, then click <strong>Create Agent</strong>. Our conversational AI will talk to you in your mother tongue and build your voice agent automatically.
               </p>
             </div>
 
@@ -1224,7 +1224,7 @@ export default function App() {
                 </button>
               </div>
               <p className="text-xs text-slate-400">
-                Powered by Sarvam AI Bulbul v3 Voice • Wispr Flow Dictation • Groq LLM
+                Powered by Agent Bharath Voice Engine
               </p>
             </div>
           </div>
@@ -1247,7 +1247,7 @@ export default function App() {
                   </span>
                   {isSarvamSpeaking && (
                     <span className="text-[11px] font-semibold text-violet-700 bg-violet-50 px-2.5 py-0.5 rounded-full border border-violet-200">
-                      Sarvam AI Speaking...
+                      Agent Bharath Speaking...
                     </span>
                   )}
                 </div>
@@ -1308,7 +1308,7 @@ export default function App() {
                     }`}
                   >
                     <div className="flex items-center justify-between gap-4 mb-1 text-[10px] font-bold uppercase tracking-wider opacity-75">
-                      <span>{msg.role === 'assistant' ? 'Sarvam AI Assistant' : 'You (Wispr Flow)'}</span>
+                      <span>{msg.role === 'assistant' ? 'Agent Bharath' : 'You (Voice)'}</span>
                       {msg.role === 'assistant' && (
                         <button
                           onClick={() => speakViaBackend(msg.content, selectedLang.code)}
@@ -1324,7 +1324,7 @@ export default function App() {
                 {isAiThinking && (
                   <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-slate-500 text-xs self-start flex items-center gap-2">
                     <Loader2 className="w-4 h-4 animate-spin text-violet-600" />
-                    Thinking & generating Sarvam AI voice...
+                    Thinking &amp; generating voice response...
                   </div>
                 )}
                 <div ref={chatBottomRef} />
@@ -1533,7 +1533,7 @@ export default function App() {
                 <span className="text-xs font-semibold text-slate-600 uppercase tracking-wider bg-slate-100 px-4 py-1.5 rounded-full border border-slate-200">
                   {isCallActive
                     ? isSarvamSpeaking
-                      ? `${compiledAgent.business_name} AI Speaking (Sarvam)...`
+                      ? `${compiledAgent.business_name} AI Speaking...`
                       : 'Call Active — Speak as a Customer'
                     : isConnecting
                     ? 'Connecting Voice Agent...'
@@ -2044,7 +2044,7 @@ export default function App() {
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <Clock className="w-4 h-4 text-violet-600" />
-                  Sarvam AI Audio Secretary Debrief
+                  Agent Bharath Audio Secretary Debrief
                 </h4>
                 <span className="text-xs font-mono text-violet-700 bg-violet-50 px-2 py-0.5 rounded">30s</span>
               </div>
@@ -2066,7 +2066,7 @@ export default function App() {
                   {isPlayingDebrief ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
                 </button>
                 <div className="text-xs text-slate-700 font-medium">
-                  {isPlayingDebrief ? 'Playing real Sarvam AI debrief...' : 'Play 30-second spoken summary in your language'}
+                  {isPlayingDebrief ? 'Playing Agent Bharath audio debrief...' : 'Play 30-second spoken summary in your language'}
                 </div>
               </div>
             </div>
