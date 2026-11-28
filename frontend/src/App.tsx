@@ -174,6 +174,21 @@ export default function App() {
   // WhatsApp Debrief & Recordings State
   const [isPlayingDebrief, setIsPlayingDebrief] = useState(false);
   const [playingRecId, setPlayingRecId] = useState<string | null>(null);
+  const [agentsList, setAgentsList] = useState<CompiledAgent[]>([]);
+
+  const refreshAgents = async () => {
+    try {
+      const res = await fetch(`${API_BASE}/api/agents`);
+      if (res.ok) {
+        const list = await res.json();
+        setAgentsList(list || []);
+      }
+    } catch {}
+  };
+
+  useEffect(() => {
+    refreshAgents();
+  }, []);
 
   const activeAudioRef = useRef<HTMLAudioElement | null>(null);
   const recognitionRef = useRef<any>(null);
@@ -596,6 +611,7 @@ export default function App() {
         setCompiledAgent(agentData);
         setBookedSlots(agentData.booked_slots || []);
         setContactsQueue(agentData.contacts_queue || []);
+        refreshAgents();
         setIsCompiling(false);
         setScreen('test_call');
         setShowCreatedModal(true);
@@ -690,6 +706,7 @@ export default function App() {
         setCompiledAgent(agentData);
         setBookedSlots(agentData.booked_slots || []);
         setContactsQueue(agentData.contacts_queue || []);
+        refreshAgents();
         setIsCompiling(false);
         setScreen('test_call');
         return;
@@ -1207,6 +1224,7 @@ export default function App() {
         {/* FRAME 2: CONVERSATIONAL VOICE ONBOARDING (SARVAM + WISPR FLOW)    */}
         {/* ================================================================= */}
         {screen === 'interview' && (
+          <div className="flex flex-col gap-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* Left: Voice Conversation */}
             <div className="lg:col-span-7 bg-white border border-slate-200 rounded-3xl p-6 shadow-xl flex flex-col gap-5">
@@ -1413,6 +1431,84 @@ export default function App() {
                 )}
               </button>
             </div>
+          </div>
+
+          {/* Below Create Agent: Active Business Agents List */}
+          {agentsList.length > 0 && (
+            <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xl flex flex-col gap-4">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900">
+                    Your Business Agents ({agentsList.length})
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Saved businesses ready for inbound &amp; outbound voice calling
+                  </p>
+                </div>
+                <span className="text-[11px] font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  Live &amp; Ready
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {agentsList.map((ag) => (
+                  <div
+                    key={ag.agent_id}
+                    className="p-5 rounded-2xl bg-slate-50 border border-slate-200 hover:border-violet-400 transition-all flex flex-col justify-between gap-4"
+                  >
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-extrabold text-slate-900">{ag.business_name}</span>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-100 text-violet-700">
+                          {ag.language_name}
+                        </span>
+                      </div>
+                      <div className="text-xs text-slate-600">{ag.category} • {ag.location}</div>
+                      <div className="text-xs text-slate-500 line-clamp-2">{ag.offerings}</div>
+                      <div className="flex flex-wrap gap-2 mt-1 text-[11px] font-semibold">
+                        <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
+                          Floor: ₹{Number(ag.floor_price).toLocaleString()}
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-slate-200 text-slate-700">
+                          {ag.call_recordings?.length || 0} Recordings
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-violet-100 text-violet-700">
+                          {ag.booked_slots?.length || 0} Slots Booked
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => {
+                          const langObj = ALL_INDIAN_LANGUAGES.find((l) => l.code === ag.language_code);
+                          if (langObj) setSelectedLang(langObj);
+                          setCompiledAgent(ag);
+                          setBookedSlots(ag.booked_slots || []);
+                          setContactsQueue(ag.contacts_queue || []);
+                          setScreen('test_call');
+                        }}
+                        className="flex-1 py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1.5"
+                      >
+                        <PhoneCall className="w-3.5 h-3.5" />
+                        <span>Open &amp; Test Call</span>
+                      </button>
+                      <button
+                        onClick={() => {
+                          setCompiledAgent(ag);
+                          handleStartUpdateAgent();
+                        }}
+                        className="py-2.5 px-4 rounded-xl bg-white hover:bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold flex items-center gap-1"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                        <span>Update</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           </div>
         )}
 
