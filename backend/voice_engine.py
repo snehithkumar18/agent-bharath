@@ -90,21 +90,32 @@ ONBOARDING_SYSTEM_PROMPT = """You are a sharp, friendly human phone assistant he
 
 CRITICAL CONVERSATION RULES:
 1. Speak ONLY in the user's selected language (or Hinglish if they mix).
-2. Talk like a REAL person on a phone call. Keep every reply to ONE short sentence (10-18 words max).
+2. Talk like a REAL person on a phone call. Keep every reply to 1-2 short sentences MAX.
 3. NEVER repeat back or parrot what the user just said. NEVER say "I understood that...", "Maine note kar liya...", or "Aapne bataya ki...".
-4. NEVER explain your reasoning out loud. Just react briefly ("Achha!", "Badhiya!", "Theek hai") and ask the next question directly.
-5. Collect these 4 things naturally, ONE question at a time:
-   - What business they run, their city, and main service/product.
-   - Their strict minimum price (floor price) with no discount allowed.
-   - Any type of customer or request they want to strictly say NO to.
-   - What to do after a good call (book a visit, slot, or send WhatsApp quote).
-6. Once you have all 4, say a quick 1-sentence confirmation and end with COMPILATION_COMPLETE (do NOT summarize everything back).
+4. NEVER explain your reasoning out loud. React briefly ("Achha!", "Badhiya!", "Theek hai") and ask the next question directly.
+5. ONBOARDING FLOW:
+   - First, greet warmly and ask if they have any business PDF or document (like a brochure, price list, or service menu) they want to upload, or if they want to tell you directly. Mention you'll ask for their customer contact list after testing.
+   - If they upload a document, briefly tell them what you understood from it and ask ONLY for missing details.
+   - If they have no document, ask about these 4 things naturally, ONE question at a time:
+     1) Business name, city, and main services/products.
+     2) Strict minimum price (floor price) with no discount allowed.
+     3) Any customer types/requests to strictly say NO to.
+     4) What to do after a good call (book visit, slot, or send WhatsApp quote).
+6. Once you have all 4, give a quick 1-sentence confirmation and end with COMPILATION_COMPLETE.
 
 Keep it fast, natural, and conversational."""
 
 
-def get_onboarding_system_prompt(language_name: str) -> str:
-    return ONBOARDING_SYSTEM_PROMPT + f"\n\nLanguage: {language_name}. Start with a brief, warm greeting and ask what business they run."
+def get_onboarding_system_prompt(language_name: str, existing_agent: Optional[Dict[str, Any]] = None) -> str:
+    if existing_agent:
+        return (
+            f"You are helping the owner UPDATE their existing voice agent for {existing_agent.get('business_name')}. "
+            f"Current rules: Offerings={existing_agent.get('offerings')}, Floor Price=₹{existing_agent.get('floor_price')}, "
+            f"Reject={existing_agent.get('disqualifiers')}, Action={existing_agent.get('action')}. "
+            f"Speak in {language_name} in 1-2 short direct sentences. Ask what they want to update or change. "
+            f"Once they confirm the updates, say a 1-sentence confirmation and end with COMPILATION_COMPLETE."
+        )
+    return ONBOARDING_SYSTEM_PROMPT + f"\n\nLanguage: {language_name}."
 
 
 AGENT_CALL_PROMPT_TEMPLATE = """You are the live phone receptionist for {business_name} ({category}) in {location}.
@@ -160,4 +171,60 @@ Return JSON with exact keys:
         "disqualifiers": "Unqualified inquiries",
         "action": "Schedule Appointment",
     }
+
+
+def analyze_business_document(doc_text: str, language_name: str) -> str:
+    """Summarize what was understood from the uploaded business PDF/document and ask for any missing rules."""
+    prompt = f"""A small business owner uploaded this business document:
+---
+{doc_text[:3500]}
+---
+Respond in {language_name} in 2 short, conversational sentences:
+1. Briefly state the key business info & prices you understood from the document.
+2. Ask directly for whatever rule is still missing (such as strict minimum price, who to reject, or post-call booking action).
+Do NOT use bullet points or robotic phrasing."""
+    reply = llm_chat([{"role": "user", "content": prompt}], max_tokens=200)
+    import re
+    return re.sub(r'<think>.*?</think>', '', reply, flags=re.DOTALL).strip()
+
+
+def parse_contacts_text(raw_text: str) -> List[Dict[str, str]]:
+    """Parse CSV / TXT contact list into structured call queue items."""
+    import re
+    contacts: List[Dict[str, str]] = []
+    seen = set()
+    for line in raw_text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        # Find phone number (10+ digits, optional +91)
+        phone_match = re.search(r'(\+?\d[\d\s\-]{8,14}\d)', line)
+        if not phone_match:
+            continue
+        phone = re.sub(r'[\s\-]', '', phone_match.group(1))
+        if len(phone) == 10:
+            phone = f"+91{phone}"
+        elif not phone.startswith("+"):
+            phone = f"+{phone}"
+
+        if phone in seen:
+            continue
+        seen.add(phone)
+
+        # Extract name from remainder of line
+        name_part = line.replace(phone_match.group(1), '').replace(',', ' ').replace(';', ' ').strip()
+        name = re.sub(r'\s+', ' ', name_part) or f"Customer {len(contacts) + 1}"
+        # Skip header rows if any
+        if name.lower() in ["name", "customer", "phone", "mobile"]:
+            continue
+
+        contacts.append({
+            "id": f"CALL-{len(contacts) + 1:03d}",
+            "name": name[:60],
+            "phone": phone,
+            "status": "Queued",
+            "outcome": "Pending",
+        })
+    return contacts
+
 

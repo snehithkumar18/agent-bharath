@@ -1,9 +1,10 @@
-import os, re, uuid, json
+import os, re, uuid, json, io
 from typing import Dict, Any, List, Optional
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from dotenv import load_dotenv
+from pypdf import PdfReader
 
 from voice_engine import (
     tts_speak,
@@ -11,6 +12,8 @@ from voice_engine import (
     get_onboarding_system_prompt,
     AGENT_CALL_PROMPT_TEMPLATE,
     extract_pillars_from_chat,
+    analyze_business_document,
+    parse_contacts_text,
 )
 
 load_dotenv()
@@ -44,11 +47,13 @@ class ConverseRequest(BaseModel):
     language_name: str = "Hindi"
     messages: List[ConversationMessage]
     enable_tts: bool = True
+    agent_id: Optional[str] = None
 
 class ExtractCompileRequest(BaseModel):
     language_code: str = "hi-IN"
     language_name: str = "Hindi"
     messages: List[ConversationMessage]
+    agent_id: Optional[str] = None
 
 class CompileAgentRequest(BaseModel):
     business_name: str
@@ -75,10 +80,19 @@ class GreetingRequest(BaseModel):
     language_code: str = "hi-IN"
     language_name: str = "Hindi"
     enable_tts: bool = True
+    agent_id: Optional[str] = None
 
 class OutboundCallRequest(BaseModel):
     agent_id: str
     phone_number: str
+
+class ContactsPasteRequest(BaseModel):
+    agent_id: str
+    raw_text: str
+
+class CampaignStartRequest(BaseModel):
+    agent_id: str
+    enable_tts: bool = True
 
 
 # ---------------------------------------------------------------------------
@@ -97,24 +111,66 @@ def generate_speech(req: TTSRequest):
 
 @app.post("/api/greeting")
 def get_greeting(req: GreetingRequest):
-    """Get the initial AI greeting for onboarding in the selected language."""
-    system_prompt = get_onboarding_system_prompt(req.language_name)
+    """Get the initial AI greeting for onboarding or updating an existing agent."""
+    existing = compiled_agents.get(req.agent_id) if req.agent_id else None
+    system_prompt = get_onboarding_system_prompt(req.language_name, existing)
+    user_trigger = (
+        f"[System: Owner wants to update their existing agent for {existing['business_name']}. Ask what they want to change.]"
+        if existing
+        else f"[System: User selected {req.language_name} and clicked Create Agent. Greet warmly, first ask if they have any business PDF/document to upload (or if they want to tell you directly), and mention you'll ask for customer contacts after testing.]"
+    )
     greeting_text = llm_chat(
         [
             {"role": "system", "content": system_prompt},
-            {"role": "user", "content": f"[System: User selected {req.language_name} and clicked Create Agent. Speak your warm opening greeting and ask about their business.]"},
+            {"role": "user", "content": user_trigger},
         ],
-        max_tokens=150,
+        max_tokens=160,
     )
     greeting_text = re.sub(r'<think>.*?</think>', '', greeting_text, flags=re.DOTALL).strip()
     audio = tts_speak(greeting_text, req.language_code) if req.enable_tts else {"status": "disabled"}
     return {"text": greeting_text, "audio": audio}
 
 
+@app.post("/api/upload-document")
+async def upload_business_document(
+    file: UploadFile = File(...),
+    language_code: str = Form("hi-IN"),
+    language_name: str = Form("Hindi"),
+    enable_tts: bool = Form(True),
+):
+    """Parse uploaded PDF/TXT business document, summarize what was understood, and continue conversation."""
+    content_bytes = await file.read()
+    extracted_text = ""
+
+    if file.filename and file.filename.lower().endswith(".pdf"):
+        try:
+            reader = PdfReader(io.BytesIO(content_bytes))
+            extracted_text = "\n".join([page.extract_text() or "" for page in reader.pages])
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=f"Could not read PDF: {e}")
+    else:
+        extracted_text = content_bytes.decode("utf-8", errors="ignore")
+
+    if not extracted_text.strip():
+        raise HTTPException(status_code=400, detail="Uploaded document appears empty or unreadable.")
+
+    summary = analyze_business_document(extracted_text, language_name)
+    audio = tts_speak(summary, language_code) if enable_tts else {"status": "disabled"}
+
+    return {
+        "filename": file.filename,
+        "extracted_chars": len(extracted_text),
+        "extracted_preview": extracted_text[:1000],
+        "summary": summary,
+        "audio": audio,
+    }
+
+
 @app.post("/api/converse")
 def converse(req: ConverseRequest):
-    """Conversational onboarding - send chat history, get next AI response + Sarvam audio."""
-    system_prompt = get_onboarding_system_prompt(req.language_name)
+    """Conversational onboarding or update - send chat history, get next AI response + Sarvam audio."""
+    existing = compiled_agents.get(req.agent_id) if req.agent_id else None
+    system_prompt = get_onboarding_system_prompt(req.language_name, existing)
     messages = [{"role": "system", "content": system_prompt}]
     for m in req.messages:
         messages.append({"role": m.role, "content": m.content})
@@ -136,18 +192,20 @@ def converse(req: ConverseRequest):
 
 @app.post("/api/extract-and-compile")
 def extract_and_compile(req: ExtractCompileRequest):
-    """Extract 4 pillars from conversation via Groq and compile the production voice agent."""
+    """Extract 4 pillars from conversation via Groq and compile (or update) the production voice agent."""
     msg_dicts = [{"role": m.role, "content": m.content} for m in req.messages]
     extracted = extract_pillars_from_chat(msg_dicts, req.language_name)
 
-    agent_id = f"agent-{uuid.uuid4().hex[:8]}"
-    floor_price = float(extracted.get("floor_price") or 0)
-    business_name = extracted.get("business_name") or "My Bharat Business"
-    category = extracted.get("category") or "Small Business"
-    location = extracted.get("location") or "India"
-    offerings = extracted.get("offerings") or "Custom Services"
-    disqualifiers = extracted.get("disqualifiers") or "None"
-    action = extracted.get("action") or "Schedule Visit"
+    existing = compiled_agents.get(req.agent_id) if req.agent_id else None
+    agent_id = req.agent_id if existing else f"agent-{uuid.uuid4().hex[:8]}"
+
+    floor_price = float(extracted.get("floor_price") or (existing["floor_price"] if existing else 0))
+    business_name = extracted.get("business_name") or (existing["business_name"] if existing else "My Bharat Business")
+    category = extracted.get("category") or (existing["category"] if existing else "Small Business")
+    location = extracted.get("location") or (existing["location"] if existing else "India")
+    offerings = extracted.get("offerings") or (existing["offerings"] if existing else "Custom Services")
+    disqualifiers = extracted.get("disqualifiers") or (existing["disqualifiers"] if existing else "None")
+    action = extracted.get("action") or (existing["action"] if existing else "Schedule Visit")
 
     system_prompt = AGENT_CALL_PROMPT_TEMPLATE.format(
         business_name=business_name,
@@ -172,7 +230,8 @@ def extract_and_compile(req: ExtractCompileRequest):
         "language_code": req.language_code,
         "language_name": req.language_name,
         "system_prompt": system_prompt,
-        "booked_slots": [],
+        "booked_slots": existing.get("booked_slots", []) if existing else [],
+        "contacts_queue": existing.get("contacts_queue", []) if existing else [],
         "status": "deployed",
     }
     compiled_agents[agent_id] = agent_data
@@ -314,6 +373,79 @@ def dispatch_outbound_call(req: OutboundCallRequest):
         "mode": "pstn_sip",
         "room_name": f"call-{req.agent_id}-{uuid.uuid4().hex[:6]}",
         "phone_number": req.phone_number,
+    }
+
+
+@app.post("/api/upload-contacts")
+async def upload_contacts_file(
+    agent_id: str = Form(...),
+    file: UploadFile = File(...),
+):
+    """Parse uploaded CSV/TXT/PDF contact list and queue calls without calling immediately."""
+    agent = compiled_agents.get(agent_id)
+    if not agent:
+        raise HTTPException(status_code=404, detail="Agent not found")
+
+    content_bytes = await file.read()
+    raw_text = ""
+    if file.filename and file.filename.lower().endswith(".pdf"):
+        try:
+            reader = PdfReader(io.BytesIO(content_bytes))
+            raw_text = "\n".join([page.extract_text() or "" for page in reader.pages])
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=f"Could not read contacts PDF: {e}")
+    else:
+        raw_text = content_bytes.decode("utf-8", errors="ignore")
+
+    contacts = parse_contacts_text(raw_text)
+    if not contacts:
+        raise HTTPException(status_code=400, detail="No valid phone numbers found in the uploaded file.")
+
+    agent["contacts_queue"] = contacts
+    return {"agent_id": agent_id, "count": len(contacts), "contacts": contacts}
+
+
+@app.post("/api/contacts/parse-text")
+def parse_contacts_paste(req: ContactsPasteRequest):
+    """Parse pasted CSV/text contact list and queue calls."""
+    agent = compiled_agents.get(req.agent_id)
+    if not agent:
+        raise HTTPException(status_code=404, detail="Agent not found")
+
+    contacts = parse_contacts_text(req.raw_text)
+    if not contacts:
+        raise HTTPException(status_code=400, detail="No valid phone numbers found.")
+
+    agent["contacts_queue"] = contacts
+    return {"agent_id": req.agent_id, "count": len(contacts), "contacts": contacts}
+
+
+@app.post("/api/campaign/start")
+def start_calling_campaign(req: CampaignStartRequest):
+    """Arrange & execute the outbound calling campaign for the queued contacts."""
+    agent = compiled_agents.get(req.agent_id)
+    if not agent:
+        raise HTTPException(status_code=404, detail="Agent not found")
+
+    queue = agent.get("contacts_queue", [])
+    if not queue:
+        raise HTTPException(status_code=400, detail="No contacts queued. Please upload a contact list first.")
+
+    sip_domain = os.getenv("VOBIZ_SIP_DOMAIN", "")
+    has_sip = bool(sip_domain and "your_vobiz_sip_domain_here" not in sip_domain)
+
+    for idx, c in enumerate(queue):
+        c["status"] = "SIP Dispatched" if has_sip else "AI Call Scheduled"
+        c["outcome"] = f"Assigned to {agent['business_name']} ({agent['language_name']})"
+
+    agent["contacts_queue"] = queue
+    agent["campaign_status"] = "running"
+
+    return {
+        "agent_id": req.agent_id,
+        "mode": "pstn_sip" if has_sip else "ai_queue_ready",
+        "total_calls": len(queue),
+        "contacts": queue,
     }
 
 

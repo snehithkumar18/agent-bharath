@@ -20,6 +20,13 @@ import {
   Phone,
   AlertCircle,
   MessageSquare,
+  Upload,
+  FileText,
+  Users,
+  Edit3,
+  Rocket,
+  PartyPopper,
+  X,
 } from 'lucide-react';
 
 const API_BASE = 'http://localhost:8000';
@@ -58,6 +65,14 @@ interface BookedSlot {
   status: string;
 }
 
+interface ContactQueueItem {
+  id: string;
+  name: string;
+  phone: string;
+  status: string;
+  outcome: string;
+}
+
 interface CompiledAgent {
   agent_id: string;
   business_name: string;
@@ -71,22 +86,35 @@ interface CompiledAgent {
   language_name: string;
   system_prompt: string;
   booked_slots?: BookedSlot[];
+  contacts_queue?: ContactQueueItem[];
   status: string;
 }
 
+const BUILD_STEPS = [
+  '🔍 Understanding your business data & uploaded documents...',
+  '🛡️ Structuring 4-Pillar Guardrails & Pricing Floor...',
+  '🎙️ Configuring Sarvam AI Bulbul v3 Voice & Call Script...',
+  '📞 Preparing Outbound & Inbound Calling Engine...',
+];
+
 export default function App() {
-  const [screen, setScreen] = useState<'lang_gate' | 'interview' | 'test_call' | 'whatsapp_hub'>('lang_gate');
+  const [screen, setScreen] = useState<'lang_gate' | 'interview' | 'test_call' | 'launch_contacts' | 'whatsapp_hub'>('lang_gate');
   const [selectedLang, setSelectedLang] = useState<IndianLanguage>(ALL_INDIAN_LANGUAGES[0]);
   const [sarvamEnabled, setSarvamEnabled] = useState(true);
 
-  // Onboarding Conversation State
+  // Onboarding & Update Conversation State
   const [chatLog, setChatLog] = useState<ChatMessage[]>([]);
   const [userInput, setUserInput] = useState('');
   const [isWisprListening, setIsWisprListening] = useState(false);
   const [isAiThinking, setIsAiThinking] = useState(false);
   const [isSarvamSpeaking, setIsSarvamSpeaking] = useState(false);
   const [isCompiling, setIsCompiling] = useState(false);
+  const [buildStepIdx, setBuildStepIdx] = useState(0);
+  const [showCreatedModal, setShowCreatedModal] = useState(false);
   const [compilationReady, setCompilationReady] = useState(false);
+  const [isUpdateMode, setIsUpdateMode] = useState(false);
+  const [uploadedDocName, setUploadedDocName] = useState<string | null>(null);
+  const [isUploadingDoc, setIsUploadingDoc] = useState(false);
 
   // Compiled Production Agent State
   const [compiledAgent, setCompiledAgent] = useState<CompiledAgent | null>(null);
@@ -101,9 +129,13 @@ export default function App() {
   const [lastGuardrailStatus, setLastGuardrailStatus] = useState<string>('ready');
   const [bookedSlots, setBookedSlots] = useState<BookedSlot[]>([]);
 
-  // Outbound Phone Dispatch State
+  // Outbound Phone Dispatch & Contacts Campaign State
   const [phoneInput, setPhoneInput] = useState('+91 ');
   const [sipNotice, setSipNotice] = useState<string | null>(null);
+  const [contactsQueue, setContactsQueue] = useState<ContactQueueItem[]>([]);
+  const [contactsText, setContactsText] = useState('');
+  const [isParsingContacts, setIsParsingContacts] = useState(false);
+  const [campaignStatus, setCampaignStatus] = useState<'idle' | 'running'>('idle');
 
   // WhatsApp Debrief State
   const [isPlayingDebrief, setIsPlayingDebrief] = useState(false);
@@ -112,6 +144,8 @@ export default function App() {
   const recognitionRef = useRef<any>(null);
   const chatBottomRef = useRef<HTMLDivElement>(null);
   const callBottomRef = useRef<HTMLDivElement>(null);
+  const docInputRef = useRef<HTMLInputElement>(null);
+  const contactsInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -263,6 +297,8 @@ export default function App() {
   // Step 1 -> Step 2: Click "Create Agent" after selecting language
   // -------------------------------------------------------------------------
   const handleCreateAgentClick = async () => {
+    setIsUpdateMode(false);
+    setUploadedDocName(null);
     setScreen('interview');
     setChatLog([]);
     setCompilationReady(false);
@@ -289,13 +325,88 @@ export default function App() {
       console.error('Greeting API error:', err);
     }
 
-    const fallback = `Namaste! Tell me about your business — what do you offer and where are you located?`;
+    const fallback = `Namaste! Do you have any business PDF or brochure to upload, or would you like to tell me about your business directly?`;
     setChatLog([{ role: 'assistant', content: fallback }]);
     setIsAiThinking(false);
   };
 
   // -------------------------------------------------------------------------
-  // Step 2: Conversational Onboarding Turn
+  // Start Update Agent Conversation (from Frame 3 if owner wants changes)
+  // -------------------------------------------------------------------------
+  const handleStartUpdateAgent = async () => {
+    if (!compiledAgent) return;
+    stopAllAudio();
+    setIsCallActive(false);
+    setIsUpdateMode(true);
+    setCompilationReady(false);
+    setScreen('interview');
+    setChatLog([]);
+    setIsAiThinking(true);
+
+    try {
+      const res = await fetch(`${API_BASE}/api/greeting`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          language_code: selectedLang.code,
+          language_name: selectedLang.name,
+          enable_tts: sarvamEnabled,
+          agent_id: compiledAgent.agent_id,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setChatLog([{ role: 'assistant', content: data.text }]);
+        setIsAiThinking(false);
+        playAudioPayload(data.audio, data.text, selectedLang.code);
+        return;
+      }
+    } catch (err) {
+      console.error('Update greeting error:', err);
+    }
+    setIsAiThinking(false);
+  };
+
+  // -------------------------------------------------------------------------
+  // Upload Business PDF / Document during Onboarding
+  // -------------------------------------------------------------------------
+  const handleUploadBusinessDoc = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploadingDoc(true);
+    setUploadedDocName(file.name);
+
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('language_code', selectedLang.code);
+    formData.append('language_name', selectedLang.name);
+    formData.append('enable_tts', String(sarvamEnabled));
+
+    try {
+      const res = await fetch(`${API_BASE}/api/upload-document`, {
+        method: 'POST',
+        body: formData,
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const nextLog: ChatMessage[] = [
+          ...chatLog,
+          { role: 'user', content: `📄 Uploaded business document: ${data.filename}\n[Extracted Info: ${data.extracted_preview}]` },
+          { role: 'assistant', content: data.summary },
+        ];
+        setChatLog(nextLog);
+        setIsUploadingDoc(false);
+        playAudioPayload(data.audio, data.summary, selectedLang.code);
+        return;
+      }
+    } catch (err) {
+      console.error('Document upload error:', err);
+    }
+    setIsUploadingDoc(false);
+  };
+
+  // -------------------------------------------------------------------------
+  // Step 2: Conversational Onboarding / Update Turn
   // -------------------------------------------------------------------------
   const handleSendOnboarding = async (overrideText?: string) => {
     const text = (overrideText ?? userInput).trim();
@@ -315,6 +426,7 @@ export default function App() {
           language_name: selectedLang.name,
           messages: updatedLog,
           enable_tts: sarvamEnabled,
+          agent_id: isUpdateMode && compiledAgent ? compiledAgent.agent_id : null,
         }),
       });
 
@@ -343,10 +455,16 @@ export default function App() {
   };
 
   // -------------------------------------------------------------------------
-  // Background Agent Compiler (Groq extracts 4 Pillars -> builds Voice Agent)
+  // Background Agent Compiler with Step-by-Step Visual Progress + Success Popup
   // -------------------------------------------------------------------------
   const handleBuildAgent = async (messagesOverride?: ChatMessage[]) => {
     setIsCompiling(true);
+    setBuildStepIdx(0);
+
+    const stepTimer = setInterval(() => {
+      setBuildStepIdx((prev) => (prev < BUILD_STEPS.length - 1 ? prev + 1 : prev));
+    }, 650);
+
     try {
       const res = await fetch(`${API_BASE}/api/extract-and-compile`, {
         method: 'POST',
@@ -355,20 +473,94 @@ export default function App() {
           language_code: selectedLang.code,
           language_name: selectedLang.name,
           messages: messagesOverride || chatLog,
+          agent_id: isUpdateMode && compiledAgent ? compiledAgent.agent_id : null,
         }),
       });
       if (res.ok) {
         const agentData: CompiledAgent = await res.json();
+        await new Promise((r) => setTimeout(r, 2000));
+        clearInterval(stepTimer);
         setCompiledAgent(agentData);
         setBookedSlots(agentData.booked_slots || []);
+        setContactsQueue(agentData.contacts_queue || []);
         setIsCompiling(false);
         setScreen('test_call');
+        setShowCreatedModal(true);
         return;
       }
     } catch (err) {
       console.error('Compile error:', err);
     }
+    clearInterval(stepTimer);
     setIsCompiling(false);
+  };
+
+  // -------------------------------------------------------------------------
+  // Step 4: Contacts List Upload & Outbound Campaign Launch
+  // -------------------------------------------------------------------------
+  const handleUploadContactsFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !compiledAgent) return;
+    setIsParsingContacts(true);
+    setCampaignStatus('idle');
+
+    const formData = new FormData();
+    formData.append('agent_id', compiledAgent.agent_id);
+    formData.append('file', file);
+
+    try {
+      const res = await fetch(`${API_BASE}/api/upload-contacts`, {
+        method: 'POST',
+        body: formData,
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setContactsQueue(data.contacts || []);
+      }
+    } catch (err) {
+      console.error('Upload contacts error:', err);
+    }
+    setIsParsingContacts(false);
+  };
+
+  const handleParseContactsPaste = async (overrideText?: string) => {
+    const txt = (overrideText ?? contactsText).trim();
+    if (!txt || !compiledAgent) return;
+    setIsParsingContacts(true);
+    setCampaignStatus('idle');
+
+    try {
+      const res = await fetch(`${API_BASE}/api/contacts/parse-text`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ agent_id: compiledAgent.agent_id, raw_text: txt }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setContactsQueue(data.contacts || []);
+      }
+    } catch (err) {
+      console.error('Parse contacts error:', err);
+    }
+    setIsParsingContacts(false);
+  };
+
+  const handleStartCampaign = async () => {
+    if (!compiledAgent || contactsQueue.length === 0) return;
+    try {
+      const res = await fetch(`${API_BASE}/api/campaign/start`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ agent_id: compiledAgent.agent_id, enable_tts: sarvamEnabled }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setContactsQueue(data.contacts || []);
+        setCampaignStatus('running');
+      }
+    } catch (err) {
+      console.error('Campaign start error:', err);
+    }
   };
 
   // -------------------------------------------------------------------------
@@ -581,6 +773,20 @@ export default function App() {
             3. Test Agent
           </button>
           <button
+            onClick={() => compiledAgent && setScreen('launch_contacts')}
+            disabled={!compiledAgent}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
+              screen === 'launch_contacts'
+                ? 'bg-violet-600 text-white shadow-sm'
+                : compiledAgent
+                ? 'text-slate-600 hover:bg-slate-100'
+                : 'text-slate-300 cursor-not-allowed'
+            }`}
+          >
+            <Users className="w-3.5 h-3.5" />
+            4. Launch Contacts
+          </button>
+          <button
             onClick={() => compiledAgent && setScreen('whatsapp_hub')}
             disabled={!compiledAgent}
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
@@ -592,10 +798,83 @@ export default function App() {
             }`}
           >
             <MessageSquare className="w-3.5 h-3.5" />
-            4. WhatsApp Hub
+            5. WhatsApp Hub
           </button>
         </div>
       </header>
+
+      {/* Visual Building Progress Overlay */}
+      {isCompiling && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-8 max-w-md w-full shadow-2xl border border-slate-200 flex flex-col items-center text-center gap-5">
+            <div className="h-16 w-16 rounded-2xl bg-gradient-to-tr from-violet-600 to-indigo-600 flex items-center justify-center shadow-lg shadow-violet-500/30 animate-pulse">
+              <Sparkles className="w-8 h-8 text-white animate-spin" />
+            </div>
+            <div>
+              <h3 className="text-lg font-extrabold text-slate-900">
+                {isUpdateMode ? 'Updating Your Voice Agent...' : 'Building Your Voice Agent...'}
+              </h3>
+              <p className="text-xs text-slate-500 mt-1">
+                Configuring guardrails, voice synthesis, and calling engine
+              </p>
+            </div>
+            <div className="w-full flex flex-col gap-2 text-left">
+              {BUILD_STEPS.map((label, idx) => (
+                <div
+                  key={idx}
+                  className={`p-3 rounded-xl text-xs font-semibold border transition-all flex items-center gap-2.5 ${
+                    idx <= buildStepIdx
+                      ? 'bg-violet-50 border-violet-200 text-violet-900'
+                      : 'bg-slate-50 border-slate-100 text-slate-400'
+                  }`}
+                >
+                  {idx < buildStepIdx ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  ) : idx === buildStepIdx ? (
+                    <Loader2 className="w-4 h-4 text-violet-600 animate-spin shrink-0" />
+                  ) : (
+                    <div className="w-4 h-4 rounded-full border-2 border-slate-300 shrink-0" />
+                  )}
+                  <span>{label}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Celebratory Agent Created / Updated Popup Modal */}
+      {showCreatedModal && compiledAgent && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-8 max-w-md w-full shadow-2xl border-2 border-emerald-200 flex flex-col items-center text-center gap-4 relative animate-bounce-once">
+            <button
+              onClick={() => setShowCreatedModal(false)}
+              className="absolute top-4 right-4 text-slate-400 hover:text-slate-700"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <div className="h-16 w-16 rounded-full bg-emerald-100 flex items-center justify-center animate-bounce">
+              <PartyPopper className="w-8 h-8 text-emerald-600" />
+            </div>
+            <span className="text-[11px] font-bold uppercase tracking-widest text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
+              {isUpdateMode ? 'Agent Updated Successfully' : 'Agent Created Successfully'}
+            </span>
+            <h3 className="text-2xl font-extrabold text-slate-900">
+              {compiledAgent.business_name} AI is Ready!
+            </h3>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Your voice agent is compiled in <strong>{compiledAgent.language_name}</strong> with a locked floor price of <strong>₹{Number(compiledAgent.floor_price).toLocaleString()}</strong>. Test it via phone call first—you can update it anytime before uploading your customer contacts!
+            </p>
+            <button
+              onClick={() => setShowCreatedModal(false)}
+              className="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-bold text-sm shadow-lg flex items-center justify-center gap-2"
+            >
+              <PhoneCall className="w-4 h-4" />
+              <span>Test Your Voice Agent Now</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       <main className="flex-1 max-w-6xl w-full mx-auto p-6 md:p-8 flex flex-col gap-6">
         {/* ================================================================= */}
@@ -698,6 +977,43 @@ export default function App() {
                   <RotateCcw className="w-3.5 h-3.5" /> Change Language
                 </button>
               </div>
+
+              {/* Business Document / PDF Upload Bar */}
+              {!isUpdateMode && (
+                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs text-slate-700">
+                    <FileText className="w-4 h-4 text-violet-600 shrink-0" />
+                    <span className="font-semibold">
+                      {uploadedDocName ? `Analyzed: ${uploadedDocName}` : 'Have a business PDF, brochure, or rate card?'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      ref={docInputRef}
+                      type="file"
+                      accept=".pdf,.txt,.md,.csv"
+                      onChange={handleUploadBusinessDoc}
+                      className="hidden"
+                    />
+                    <button
+                      onClick={() => docInputRef.current?.click()}
+                      disabled={isUploadingDoc}
+                      className="px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"
+                    >
+                      {isUploadingDoc ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                      <span>{isUploadingDoc ? 'Analyzing PDF...' : 'Upload PDF / Doc'}</span>
+                    </button>
+                    {!uploadedDocName && (
+                      <button
+                        onClick={() => handleSendOnboarding('I do not have any document, I will tell you everything by voice.')}
+                        className="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold"
+                      >
+                        No Document
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
 
               {/* Conversation Thread */}
               <div className="flex flex-col gap-3 min-h-[280px] max-h-[380px] overflow-y-auto pr-1">
@@ -1112,11 +1428,162 @@ export default function App() {
                   </div>
                 )}
 
+                {/* Iterative Update or Approve & Launch */}
+                <div className="grid grid-cols-2 gap-2.5 mt-2">
+                  <button
+                    onClick={handleStartUpdateAgent}
+                    className="py-3 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold flex items-center justify-center gap-1.5"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    <span>Update Agent</span>
+                  </button>
+                  <button
+                    onClick={() => { stopAllAudio(); setScreen('launch_contacts'); }}
+                    className="py-3 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-md"
+                  >
+                    <Rocket className="w-3.5 h-3.5" />
+                    <span>Launch &amp; Contacts</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ================================================================= */}
+        {/* FRAME 4: UPLOAD CONTACTS DOCUMENT & START CALLING CAMPAIGN        */}
+        {/* ================================================================= */}
+        {screen === 'launch_contacts' && compiledAgent && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* Left: Upload Contacts List */}
+            <div className="lg:col-span-5 bg-white border border-slate-200 rounded-3xl p-6 shadow-xl flex flex-col gap-5">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <Users className="w-4 h-4 text-violet-600" />
+                  Upload Customer Contacts
+                </h3>
+                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200">
+                  Step 4 • Launch
+                </span>
+              </div>
+
+              <p className="text-xs text-slate-500 leading-relaxed">
+                Your <strong>{compiledAgent.business_name}</strong> agent is tested and approved. Upload a CSV, TXT, or PDF with customer names &amp; phone numbers—we&apos;ll arrange the call queue first, then you click Start Calling.
+              </p>
+
+              <input
+                ref={contactsInputRef}
+                type="file"
+                accept=".csv,.txt,.pdf"
+                onChange={handleUploadContactsFile}
+                className="hidden"
+              />
+              <button
+                onClick={() => contactsInputRef.current?.click()}
+                disabled={isParsingContacts}
+                className="w-full py-4 px-4 rounded-2xl border-2 border-dashed border-violet-300 hover:border-violet-500 bg-violet-50/50 hover:bg-violet-50 text-violet-800 font-bold text-xs flex flex-col items-center justify-center gap-1.5 transition-all"
+              >
+                <Upload className="w-5 h-5 text-violet-600" />
+                <span>{isParsingContacts ? 'Analyzing Contacts...' : 'Upload Contacts File (CSV / TXT / PDF)'}</span>
+              </button>
+
+              <div className="flex flex-col gap-2">
+                <div className="flex justify-between items-center text-[11px] font-bold text-slate-600">
+                  <span>Or paste contacts (Name, Phone):</span>
+                  <button
+                    onClick={() => {
+                      const sample = 'Rahul Verma, +919826011223\nPriya Sharma, +919755544332\nAmit Patel, +919988776655\nSneha Reddy, +919425088776';
+                      setContactsText(sample);
+                      handleParseContactsPaste(sample);
+                    }}
+                    className="text-violet-600 hover:underline"
+                  >
+                    Load Sample Contacts
+                  </button>
+                </div>
+                <textarea
+                  rows={4}
+                  value={contactsText}
+                  onChange={(e) => setContactsText(e.target.value)}
+                  placeholder={'Rahul Verma, +919826011223\nPriya Sharma, +919755544332'}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-mono focus:outline-none focus:border-violet-500"
+                />
+                <button
+                  onClick={() => handleParseContactsPaste()}
+                  disabled={!contactsText.trim() || isParsingContacts}
+                  className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white text-xs font-bold"
+                >
+                  Analyze &amp; Arrange Call Queue
+                </button>
+              </div>
+            </div>
+
+            {/* Right: Arranged Call Queue & Start Campaign */}
+            <div className="lg:col-span-7 bg-white border border-slate-200 rounded-3xl p-6 shadow-xl flex flex-col gap-4">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 className="text-sm font-bold text-slate-900">
+                  Arranged Outbound Call Queue ({contactsQueue.length})
+                </h3>
+                {campaignStatus === 'running' && (
+                  <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200 animate-pulse">
+                    Calling Campaign Active
+                  </span>
+                )}
+              </div>
+
+              {contactsQueue.length === 0 ? (
+                <div className="py-12 text-center text-xs text-slate-400">
+                  Upload or paste a contact list on the left to arrange your calling queue.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-100 text-[11px] text-slate-400 uppercase">
+                        <th className="py-2 pr-3">ID</th>
+                        <th className="py-2 pr-3">Customer</th>
+                        <th className="py-2 pr-3">Phone</th>
+                        <th className="py-2">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {contactsQueue.map((c) => (
+                        <tr key={c.id} className="border-b border-slate-50">
+                          <td className="py-2.5 pr-3 font-mono text-slate-400">{c.id}</td>
+                          <td className="py-2.5 pr-3 font-bold text-slate-800">{c.name}</td>
+                          <td className="py-2.5 pr-3 font-mono text-slate-600">{c.phone}</td>
+                          <td className="py-2.5">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                c.status === 'Queued'
+                                  ? 'bg-slate-100 text-slate-600'
+                                  : 'bg-emerald-100 text-emerald-700'
+                              }`}
+                            >
+                              {c.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              <div className="flex flex-wrap gap-3 pt-2">
+                <button
+                  onClick={handleStartCampaign}
+                  disabled={contactsQueue.length === 0 || campaignStatus === 'running'}
+                  className="flex-1 py-3.5 px-5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:from-slate-300 disabled:to-slate-300 text-white font-bold text-sm shadow-lg flex items-center justify-center gap-2"
+                >
+                  <PhoneCall className="w-4 h-4" />
+                  <span>{campaignStatus === 'running' ? 'Calling Campaign Scheduled!' : `Start Calling ${contactsQueue.length} Contacts`}</span>
+                </button>
                 <button
                   onClick={() => setScreen('whatsapp_hub')}
-                  className="w-full mt-2 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-2"
+                  className="py-3.5 px-5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center gap-1.5"
                 >
-                  <span>View WhatsApp Lead Card &amp; Audio Debrief</span>
+                  <span>WhatsApp Hub</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
