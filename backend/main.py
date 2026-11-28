@@ -127,6 +127,92 @@ def seed_hindi_real_estate_demo() -> Dict[str, Any]:
 seed_hindi_real_estate_demo()
 
 
+def seed_telugu_real_estate_demo() -> Dict[str, Any]:
+    """Seed a complete production-ready Telugu Real Estate demo business in Hyderabad with Telugu call recordings."""
+    agent_id = "agent-demo-te"
+    business_name = "హైదరాబాద్ లగ్జరీ హోమ్స్ (Hyderabad Luxury Homes)"
+    category = "రియల్ ఎస్టేట్ (Real Estate)"
+    location = "జూబ్లీ హిల్స్ & మాదాపూర్, హైదరాబాద్ (Jubilee Hills, Hyderabad)"
+    offerings = "3BHK గేటెడ్ కమ్యూనిటీ ఫ్లాట్లు, క్లబ్‌హౌస్, స్విమ్మింగ్ పూల్, 2 కవర్డ్ కార్ పార్కింగ్, పవర్ బ్యాకప్"
+    floor_price = 38000
+    disqualifiers = "బ్యాచిలర్స్, పెంపుడు జంతువులు (Pets), 6 నెలల కంటే తక్కువ అద్దె"
+    action = "శనివారం సాయంత్రం 4:00 గంటలకు సైట్ విజిట్ (Site Visit)"
+
+    system_prompt = AGENT_CALL_PROMPT_TEMPLATE.format(
+        business_name=business_name,
+        category=category,
+        location=location,
+        offerings=offerings,
+        floor_price=floor_price,
+        disqualifiers=disqualifiers,
+        action=action,
+        language="Telugu",
+    )
+
+    demo_agent = {
+        "agent_id": agent_id,
+        "business_name": business_name,
+        "category": category,
+        "location": location,
+        "offerings": offerings,
+        "floor_price": floor_price,
+        "disqualifiers": disqualifiers,
+        "action": action,
+        "language_code": "te-IN",
+        "language_name": "Telugu",
+        "system_prompt": system_prompt,
+        "booked_slots": [
+            {
+                "booking_id": "SLOT-HYD202",
+                "customer_name": "శ్రీనివాస్ రావు (కుటుంబం - 4 సభ్యులు)",
+                "preferred_time": "శనివారం సాయంత్రం 4:00 గంటలకు",
+                "service": "జూబ్లీ హిల్స్ 3BHK ఫ్లాట్ సైట్ విజిట్",
+                "status": "Confirmed",
+            }
+        ],
+        "call_recordings": [
+            {
+                "call_id": "REC-TE-001",
+                "caller": "శ్రీనివాస్ రావు (+91 98490 22334)",
+                "duration": "0:46",
+                "outcome": "స్లాట్ బుక్ అయింది (Booked)",
+                "badge": "booked",
+                "transcript": "కాలర్: నమస్కారం, మాదాపూర్‌లో ఫ్యామిలీ కోసం 3BHK గేటెడ్ కమ్యూనిటీ ఫ్లాట్ కావాలి. ఏజెంట్: నమస్కారం శ్రీనివాస్ గారు! మా వద్ద జూబ్లీ హిల్స్ దగ్గర లగ్జరీ 3BHK ఫ్లాట్ ఉంది, నెలకు అద్దె ₹38,000 ఫిక్స్‌డ్. శనివారం సాయంత్రం 4 గంటలకు సైట్ విజిట్ బుక్ చేయమంటారా?",
+                "audio_text": "నమస్కారం శ్రీనివాస్ గారు! మా వద్ద జూబ్లీ హిల్స్ దగ్గర లగ్జరీ త్రీ బీహెచ్‌కే ఫ్లాట్ అందుబాటులో ఉంది. నెలకు అద్దె ముప్పై ఎనిమిది వేల రూపాయలు. మీ శనివారం సాయంత్రం నాలుగు గంటల సైట్ విజిట్ కన్ఫర్మ్ చేయబడింది.",
+            },
+            {
+                "call_id": "REC-TE-002",
+                "caller": "కిరణ్ కుమార్ (+91 97012 55667)",
+                "duration": "0:34",
+                "outcome": "డిస్కౌంట్ తిరస్కరించబడింది (₹38,000 Floor Held)",
+                "badge": "haggling_blocked",
+                "transcript": "కాలర్: ఫ్లాట్ బాగుంది కానీ ₹32,000 కి ఇస్తారా? కొంచెం తగ్గించండి. ఏజెంట్: క్షమించండి కిరణ్ గారు, ఓనర్ నిబంధనల ప్రకారం ₹38,000 కంటే తక్కువకు అద్దెకు ఇవ్వడం కుదరదు.",
+                "audio_text": "క్షమించండి కిరణ్ గారు, ఈ గేటెడ్ కమ్యూనిటీ ఫ్లాట్ కనీస అద్దె ముప్పై ఎనిమిది వేల రూపాయలు ఫిక్స్ చేయబడింది. అంతకంటే తక్కువకు డిస్కౌంట్ ఇవ్వడం సాధ్యం కాదు.",
+            },
+            {
+                "call_id": "REC-TE-003",
+                "caller": "విక్రమ్ & స్నేహితులు (+91 99123 88990)",
+                "duration": "0:29",
+                "outcome": "పాలసీ ప్రకారం తిరస్కరించబడింది (No Bachelors)",
+                "badge": "disqualified",
+                "transcript": "కాలర్: మేము ముగ్గురు బ్యాచిలర్లం, ఐటీ ఉద్యోగులం, ఫ్లాట్ కావాలి. ఏజెంట్: నమస్కారం! మా కమ్యూనిటీ నిబంధనల ప్రకారం ఈ 3BHK ఫ్లాట్లు కేవలం కుటుంబాలకు మాత్రమే, బ్యాచిలర్స్‌కు అనుమతి లేదు.",
+                "audio_text": "నమస్కారం! మా కమ్యూనిటీ నిబంధనల ప్రకారం ఈ ఫ్లాట్లు కేవలం కుటుంబాలకు మాత్రమే కేటాయించబడ్డాయి. బ్యాచిలర్స్‌కు అద్దెకు ఇవ్వడం అనుమతించబడదు.",
+            },
+        ],
+        "contacts_queue": [
+            {"id": "CALL-001", "name": "శ్రీనివాస్ రావు", "phone": "+919849022334", "status": "Queued", "outcome": "Pending"},
+            {"id": "CALL-002", "name": "లక్ష్మి ప్రసన్న", "phone": "+919701255667", "status": "Queued", "outcome": "Pending"},
+            {"id": "CALL-003", "name": "రమేష్ బాబు", "phone": "+919912388990", "status": "Queued", "outcome": "Pending"},
+        ],
+        "status": "deployed",
+    }
+    compiled_agents[agent_id] = demo_agent
+    return demo_agent
+
+
+seed_telugu_real_estate_demo()
+
+
 # ---------------------------------------------------------------------------
 # Models
 # ---------------------------------------------------------------------------
@@ -250,6 +336,12 @@ def auth_login(req: LoginRequest):
 def get_hindi_real_estate_demo():
     """Return the pre-built Hindi Real Estate Demo Business with Hindi call recordings & slots."""
     return compiled_agents.get("agent-demo-hi") or seed_hindi_real_estate_demo()
+
+
+@app.get("/api/demo/real-estate-telugu")
+def get_telugu_real_estate_demo():
+    """Return the pre-built Telugu Real Estate Demo Business with Telugu call recordings & slots."""
+    return compiled_agents.get("agent-demo-te") or seed_telugu_real_estate_demo()
 
 
 @app.post("/api/tts")

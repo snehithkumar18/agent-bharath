@@ -693,16 +693,17 @@ export default function App() {
   };
 
   // -------------------------------------------------------------------------
-  // Load Pre-Built Hindi Real Estate Demo Business (0 Onboarding Credits)
+  // Load Pre-Built Hindi / Telugu Real Estate Demo Business (0 Onboarding Credits)
   // -------------------------------------------------------------------------
-  const handleQuickTestInbound = async () => {
+  const handleQuickTestInbound = async (langId: 'hi' | 'te' = 'hi') => {
     setIsCompiling(true);
+    const endpoint = langId === 'te' ? '/api/demo/real-estate-telugu' : '/api/demo/real-estate-hindi';
     try {
-      const res = await fetch(`${API_BASE}/api/demo/real-estate-hindi`);
+      const res = await fetch(`${API_BASE}${endpoint}`);
       if (res.ok) {
         const agentData: CompiledAgent = await res.json();
-        const hindiLang = ALL_INDIAN_LANGUAGES.find((l) => l.id === 'hi');
-        if (hindiLang) setSelectedLang(hindiLang);
+        const targetLang = ALL_INDIAN_LANGUAGES.find((l) => l.id === langId);
+        if (targetLang) setSelectedLang(targetLang);
         setCompiledAgent(agentData);
         setBookedSlots(agentData.booked_slots || []);
         setContactsQueue(agentData.contacts_queue || []);
@@ -1205,12 +1206,21 @@ export default function App() {
                 </button>
 
                 <button
-                  onClick={handleQuickTestInbound}
+                  onClick={() => handleQuickTestInbound('hi')}
                   disabled={isCompiling}
-                  className="px-6 py-4 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 border-2 border-slate-200 hover:border-violet-400 font-bold text-sm shadow-sm flex items-center gap-2 transition-all active:scale-95"
+                  className="px-5 py-4 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 border-2 border-slate-200 hover:border-violet-400 font-bold text-sm shadow-sm flex items-center gap-2 transition-all active:scale-95"
                 >
                   <PhoneCall className="w-4 h-4 text-violet-600" />
-                  <span>Hindi Real Estate Demo (Call + Recordings)</span>
+                  <span>Hindi Real Estate Demo</span>
+                </button>
+
+                <button
+                  onClick={() => handleQuickTestInbound('te')}
+                  disabled={isCompiling}
+                  className="px-5 py-4 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 border-2 border-slate-200 hover:border-emerald-400 font-bold text-sm shadow-sm flex items-center gap-2 transition-all active:scale-95"
+                >
+                  <PhoneCall className="w-4 h-4 text-emerald-600" />
+                  <span>Telugu Real Estate Demo</span>
                 </button>
               </div>
               <p className="text-xs text-slate-400">
