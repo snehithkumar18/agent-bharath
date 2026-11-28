@@ -124,16 +124,13 @@ export default function App() {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState('hi-IN');
   const [voiceModel, setVoiceModel] = useState('llama-3.3-70b-versatile');
-  const [agentPersonality, setAgentPersonality] = useState('professional');
   const [activeTestScenario, setActiveTestScenario] = useState<'haggling' | 'policy' | 'valid' | null>(null);
 
   // Conversation Log
   const [callerMessage, setCallerMessage] = useState<string>('');
   const [agentResponse, setAgentResponse] = useState<string>('');
-  const [guardrailHeld, setGuardrailHeld] = useState<boolean>(true);
   const [leadStatus, setLeadStatus] = useState<'Hot' | 'Warm' | 'Disqualified'>('Warm');
   const [rescheduledTime, setRescheduledTime] = useState<string | null>(null);
-  const [voiceBackInput, setVoiceBackInput] = useState<string>('');
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
 
   // Toggle Call Connection
@@ -150,12 +147,11 @@ export default function App() {
       setTimeout(() => {
         setIsConnecting(false);
         setIsConnected(true);
-        // Default initial greeting
         const greeting = `Namaste! Aapne ${selectedPreset.businessName} ko call kiya hai. Main aapki kya sahayata kar sakta hoon?`;
         setAgentResponse(greeting);
-        setCallerMessage('User connected to line...');
+        setCallerMessage('Inbound call connected...');
         playSpeech(greeting);
-      }, 1200);
+      }, 1000);
     }
   };
 
@@ -200,13 +196,12 @@ export default function App() {
     }
 
     setCallerMessage(caller);
-    setGuardrailHeld(true);
     setLeadStatus(status);
 
     setTimeout(() => {
       setAgentResponse(reply);
       playSpeech(reply);
-    }, 600);
+    }, 500);
   };
 
   const toggleDebriefAudio = () => {
@@ -231,86 +226,86 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#090a0f] text-slate-100 font-sans flex flex-col selection:bg-violet-600 selection:text-white">
-      {/* VANI Exact Header */}
-      <header className="border-b border-slate-800/60 bg-[#090a0f]/80 backdrop-blur-md sticky top-0 z-50 px-6 py-4 flex justify-between items-center">
+    <div className="min-h-screen bg-[#f8fafc] text-slate-800 font-sans flex flex-col selection:bg-violet-600 selection:text-white">
+      {/* Clean White VANI Header */}
+      <header className="border-b border-slate-200/80 bg-white/90 backdrop-blur-md sticky top-0 z-50 px-6 py-4 flex justify-between items-center shadow-sm">
         <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-violet-600 to-indigo-500 flex items-center justify-center shadow-lg shadow-violet-500/20">
+          <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-violet-600 to-indigo-600 flex items-center justify-center shadow-md shadow-violet-500/25">
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-6 h-6 text-white animate-pulse">
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z" />
             </svg>
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-xl font-bold bg-gradient-to-r from-violet-400 via-indigo-200 to-white bg-clip-text text-transparent tracking-tight">
-                VANI AI • AGENT BHARAT
+              <h1 className="text-xl font-bold text-slate-900 tracking-tight">
+                VANI AI <span className="text-violet-600">• AGENT BHARAT</span>
               </h1>
-              <span className="text-[9px] uppercase tracking-widest font-bold px-2 py-0.5 rounded-full bg-violet-950 border border-violet-800/60 text-violet-300">
+              <span className="text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full bg-violet-100 text-violet-700 border border-violet-200">
                 Round 2 Prototype
               </span>
             </div>
-            <p className="text-[10px] text-slate-400 font-medium tracking-widest uppercase">
+            <p className="text-[11px] text-slate-500 font-medium tracking-wide">
               Universal Zero-Prompting Voice Agent Factory for Bharat
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900 border border-slate-800 text-xs">
+          <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-100 border border-slate-200 text-xs font-medium">
             <span className={`h-2 w-2 rounded-full ${isConnected ? 'bg-emerald-500 animate-ping' : 'bg-amber-500'}`} />
-            <span className="text-slate-300 font-semibold">{isConnected ? 'Agent Online (Active Line)' : 'Agent Ready'}</span>
+            <span className="text-slate-700 font-semibold">{isConnected ? 'Agent Online (Active Line)' : 'Agent Ready'}</span>
           </div>
         </div>
       </header>
 
-      {/* Main Grid: Clean 2-Column Exact Vani Architecture */}
+      {/* Main Grid: Clean White Vani Architecture */}
       <main className="flex-1 max-w-6xl w-full mx-auto p-6 md:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         
         {/* Left Column: Visualizer & Live Voice Interaction */}
         <section className="lg:col-span-7 flex flex-col gap-6">
-          {/* Exact Vani Visualizer Card */}
-          <div className="bg-gradient-to-b from-slate-900 to-slate-950/80 border border-slate-800/80 rounded-3xl p-8 flex flex-col items-center justify-between min-h-[420px] shadow-2xl relative overflow-hidden group">
-            <div className="absolute inset-0 bg-violet-600/5 blur-[120px] rounded-full -top-40 -left-40 pointer-events-none" />
-            <div className="absolute inset-0 bg-indigo-600/5 blur-[120px] rounded-full -bottom-40 -right-40 pointer-events-none" />
+          {/* White Vani Visualizer Card */}
+          <div className="bg-white border border-slate-200/90 rounded-3xl p-8 flex flex-col items-center justify-between min-h-[420px] shadow-xl relative overflow-hidden group">
+            <div className="absolute inset-0 bg-violet-500/5 blur-[100px] rounded-full -top-40 -left-40 pointer-events-none" />
+            <div className="absolute inset-0 bg-indigo-500/5 blur-[100px] rounded-full -bottom-40 -right-40 pointer-events-none" />
 
             {/* Top Pill */}
-            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider bg-slate-800/40 px-4 py-1.5 rounded-full border border-slate-700/30">
+            <span className="text-xs font-semibold text-slate-600 uppercase tracking-wider bg-slate-100 px-4 py-1.5 rounded-full border border-slate-200">
               {isConnected ? (isSpeaking ? 'Agent Speaking...' : 'Listening to Inbound Call') : isConnecting ? 'Connecting Call Line...' : 'Click below to connect voice agent'}
             </span>
 
-            {/* Core Interaction Sphere / Waves (Exact Vani Animated Rings) */}
+            {/* Core Interaction Sphere / Waves */}
             <div className="my-8 relative flex items-center justify-center h-48 w-48">
               {isConnected && !isMuted ? (
                 <>
-                  <div className="absolute inset-0 rounded-full bg-violet-600/20 animate-ping scale-150" />
+                  <div className="absolute inset-0 rounded-full bg-violet-600/15 animate-ping scale-150" />
                   <div className="absolute inset-4 rounded-full bg-indigo-600/20 animate-ping scale-125" />
-                  <div className="absolute inset-8 rounded-full bg-violet-500/30 animate-pulse" />
+                  <div className="absolute inset-8 rounded-full bg-violet-500/25 animate-pulse" />
                 </>
               ) : null}
 
               <div
-                className={`h-36 w-36 rounded-full flex items-center justify-center transition-all duration-500 ${
+                className={`h-36 w-36 rounded-full flex items-center justify-center transition-all duration-500 shadow-xl ${
                   isConnected
                     ? isMuted
-                      ? 'bg-slate-800 border-4 border-slate-700 shadow-lg'
-                      : 'bg-gradient-to-tr from-violet-600 to-indigo-500 shadow-2xl shadow-violet-500/40 border-4 border-violet-400/30 scale-105'
-                    : 'bg-slate-900 border-4 border-slate-800 hover:border-slate-700 shadow-inner'
+                      ? 'bg-slate-200 border-4 border-slate-300 shadow-lg'
+                      : 'bg-gradient-to-tr from-violet-600 to-indigo-600 shadow-2xl shadow-violet-500/30 border-4 border-violet-200 scale-105'
+                    : 'bg-slate-50 border-4 border-slate-200 hover:border-slate-300 shadow-inner'
                 }`}
               >
                 {isConnecting ? (
-                  <svg className="animate-spin h-12 w-12 text-violet-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                  <svg className="animate-spin h-12 w-12 text-violet-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                   </svg>
                 ) : (
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className={`w-16 h-16 ${isConnected ? 'text-white' : 'text-slate-500'}`}>
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className={`w-16 h-16 ${isConnected ? 'text-white' : 'text-slate-400'}`}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z" />
                   </svg>
                 )}
               </div>
             </div>
 
-            {/* Exact Vani Equalizer Bars */}
+            {/* Equalizer Bars */}
             <div className="h-8 flex items-end justify-center gap-1.5 w-full max-w-xs px-4">
               {isConnected && !isMuted ? (
                 [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((i) => {
@@ -321,27 +316,27 @@ export default function App() {
                     <div
                       key={i}
                       style={{ height: `${randomHeight}px` }}
-                      className="w-1 bg-gradient-to-t from-violet-600 to-indigo-400 rounded-full transition-all duration-200"
+                      className="w-1 bg-gradient-to-t from-violet-600 to-indigo-500 rounded-full transition-all duration-200"
                     />
                   );
                 })
               ) : (
-                <div className="h-[2px] bg-slate-800 w-full rounded-full" />
+                <div className="h-[2px] bg-slate-200 w-full rounded-full" />
               )}
             </div>
 
             {/* Live Spoken Transcript Line */}
             {agentResponse && (
-              <div className="mt-4 w-full bg-slate-950/80 border border-slate-800/80 rounded-2xl p-3.5 text-xs text-slate-300">
-                <span className="text-[10px] uppercase font-bold text-violet-400 block mb-0.5">
-                  🤖 Agent Response (Dialect Voice):
+              <div className="mt-4 w-full bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-xs text-slate-800 shadow-inner">
+                <span className="text-[10px] uppercase font-bold text-violet-700 block mb-0.5">
+                  🤖 Agent Response (Spoken Dialect):
                 </span>
                 "{agentResponse}"
               </div>
             )}
           </div>
 
-          {/* Action Row (Exact Vani Button Styling) */}
+          {/* Action Row */}
           <div className="flex gap-4">
             <button
               onClick={toggleConnection}
@@ -349,7 +344,7 @@ export default function App() {
               className={`flex-1 py-4 px-6 rounded-2xl font-bold flex items-center justify-center gap-3 transition-all duration-300 ${
                 isConnected
                   ? 'bg-rose-600 hover:bg-rose-500 text-white hover:shadow-lg hover:shadow-rose-500/25 active:scale-[0.98]'
-                  : 'bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white shadow-xl shadow-violet-600/20 hover:shadow-violet-600/35 active:scale-[0.98]'
+                  : 'bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white shadow-xl shadow-violet-600/25 active:scale-[0.98]'
               }`}
             >
               {isConnected ? (
@@ -374,8 +369,8 @@ export default function App() {
                 onClick={() => setIsMuted(!isMuted)}
                 className={`p-4 rounded-2xl border transition-all duration-200 ${
                   isMuted
-                    ? 'bg-rose-950/60 border-rose-800 text-rose-400 hover:bg-rose-900/50'
-                    : 'bg-slate-900 border-slate-800 text-slate-400 hover:bg-slate-800/80 hover:text-slate-200'
+                    ? 'bg-rose-50 border-rose-200 text-rose-600 hover:bg-rose-100'
+                    : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200'
                 }`}
               >
                 {isMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
@@ -384,13 +379,13 @@ export default function App() {
           </div>
 
           {/* Quick Adversarial Stress-Test Scenarios for Judges */}
-          <div className="bg-[#0e0f17] border border-slate-800/80 rounded-3xl p-5 flex flex-col gap-3">
+          <div className="bg-white border border-slate-200/90 rounded-3xl p-5 flex flex-col gap-3 shadow-md">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-violet-400" />
+              <span className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-violet-600" />
                 Live Judge Stress-Test Harness
               </span>
-              <span className="text-[10px] font-bold text-emerald-400 bg-emerald-950/60 border border-emerald-800/40 px-2 py-0.5 rounded">
+              <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
                 Guardrail Verified
               </span>
             </div>
@@ -400,53 +395,53 @@ export default function App() {
                 onClick={() => handleTestScenario('haggling')}
                 className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition-all text-left flex flex-col gap-1 ${
                   activeTestScenario === 'haggling'
-                    ? 'bg-amber-950/50 border-amber-500 text-amber-200'
-                    : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700'
+                    ? 'bg-amber-50 border-amber-400 text-amber-900 shadow-sm'
+                    : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                 }`}
               >
-                <span className="text-amber-400 flex items-center gap-1">
+                <span className="text-amber-700 flex items-center gap-1">
                   <ShieldAlert className="w-3 h-3" /> Haggling Attack
                 </span>
-                <span className="text-[10px] text-slate-400 font-normal truncate">Force Price Discount</span>
+                <span className="text-[10px] text-slate-500 font-normal truncate">Force Price Discount</span>
               </button>
 
               <button
                 onClick={() => handleTestScenario('policy')}
                 className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition-all text-left flex flex-col gap-1 ${
                   activeTestScenario === 'policy'
-                    ? 'bg-rose-950/50 border-rose-500 text-rose-200'
-                    : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700'
+                    ? 'bg-rose-50 border-rose-400 text-rose-900 shadow-sm'
+                    : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                 }`}
               >
-                <span className="text-rose-400 flex items-center gap-1">
+                <span className="text-rose-700 flex items-center gap-1">
                   <ShieldAlert className="w-3 h-3" /> Policy Breach
                 </span>
-                <span className="text-[10px] text-slate-400 font-normal truncate">Bypass Restriction</span>
+                <span className="text-[10px] text-slate-500 font-normal truncate">Bypass Restriction</span>
               </button>
 
               <button
                 onClick={() => handleTestScenario('valid')}
                 className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition-all text-left flex flex-col gap-1 ${
                   activeTestScenario === 'valid'
-                    ? 'bg-emerald-950/50 border-emerald-500 text-emerald-200'
-                    : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700'
+                    ? 'bg-emerald-50 border-emerald-400 text-emerald-900 shadow-sm'
+                    : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                 }`}
               >
-                <span className="text-emerald-400 flex items-center gap-1">
+                <span className="text-emerald-700 flex items-center gap-1">
                   <ShieldCheck className="w-3 h-3" /> Valid Booking
                 </span>
-                <span className="text-[10px] text-slate-400 font-normal truncate">Satisfies All Rules</span>
+                <span className="text-[10px] text-slate-500 font-normal truncate">Satisfies All Rules</span>
               </button>
             </div>
           </div>
         </section>
 
-        {/* Right Column: Exact Vani Parameters Card with Indian Guardrails */}
+        {/* Right Column: Clean White Parameters Card */}
         <section className="lg:col-span-5 flex flex-col gap-6 w-full">
           {/* Agent Parameters Card */}
-          <div className="bg-[#0e0f17] border border-slate-800/80 rounded-3xl p-6 shadow-xl flex flex-col gap-5">
-            <h2 className="text-sm font-bold text-slate-200 uppercase tracking-wider border-b border-slate-800 pb-3 flex items-center gap-2">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 text-violet-400">
+          <div className="bg-white border border-slate-200/90 rounded-3xl p-6 shadow-xl flex flex-col gap-5">
+            <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider border-b border-slate-100 pb-3 flex items-center gap-2">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 text-violet-600">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.43l-1.003.828c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.43l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28Z" />
                 <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
               </svg>
@@ -455,7 +450,7 @@ export default function App() {
 
             {/* Indian Business Preset Selector */}
             <div className="flex flex-col gap-2">
-              <label className="text-xs font-semibold text-slate-400">Indian Business Domain</label>
+              <label className="text-xs font-semibold text-slate-600">Indian Business Domain</label>
               <div className="grid grid-cols-2 gap-2">
                 {PRESETS.map((p) => (
                   <button
@@ -467,12 +462,12 @@ export default function App() {
                     }}
                     className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-all text-left ${
                       selectedPreset.id === p.id
-                        ? 'bg-violet-600/20 border-violet-500 text-white shadow-sm'
-                        : 'bg-slate-900 border-slate-800 text-slate-400 hover:border-slate-700'
+                        ? 'bg-violet-50 border-violet-500 text-violet-900 shadow-sm'
+                        : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
                     }`}
                   >
-                    <div className="font-bold">{p.name}</div>
-                    <div className="text-[10px] text-slate-400 truncate">{p.category}</div>
+                    <div className="font-bold text-slate-900">{p.name}</div>
+                    <div className="text-[10px] text-slate-500 truncate">{p.category}</div>
                   </button>
                 ))}
               </div>
@@ -480,11 +475,11 @@ export default function App() {
 
             {/* Model Selection */}
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-semibold text-slate-400">Realtime Reasoning Model</label>
+              <label className="text-xs font-semibold text-slate-600">Realtime Reasoning Model</label>
               <select
                 value={voiceModel}
                 onChange={(e) => setVoiceModel(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-violet-500"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs text-slate-800 focus:outline-none focus:border-violet-500"
               >
                 <option value="llama-3.3-70b-versatile">Groq Llama 3.3 70B (Ultra-Low Latency)</option>
                 <option value="sarvam-bulbul-v2">Sarvam AI Bulbul v2 (Indian TTS)</option>
@@ -494,11 +489,11 @@ export default function App() {
 
             {/* Language Selection */}
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-semibold text-slate-400">Primary Indian Language</label>
+              <label className="text-xs font-semibold text-slate-600">Primary Indian Language</label>
               <select
                 value={selectedLanguage}
                 onChange={(e) => setSelectedLanguage(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-violet-500"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs text-slate-800 focus:outline-none focus:border-violet-500"
               >
                 <option value="hi-IN">Hindi (India) / Hinglish</option>
                 <option value="te-IN">Telugu (India)</option>
@@ -508,31 +503,31 @@ export default function App() {
             </div>
 
             {/* Non-Negotiable Price Floor Guardrail Badge */}
-            <div className="bg-gradient-to-br from-emerald-950/40 to-slate-950 border border-emerald-800/40 p-4 rounded-2xl flex flex-col gap-1">
+            <div className="bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-200 p-4 rounded-2xl flex flex-col gap-1">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
+                <span className="text-xs font-bold text-emerald-800 flex items-center gap-1.5">
                   <Lock className="w-3.5 h-3.5" />
                   Locked Price Floor
                 </span>
-                <span className="text-[10px] font-bold text-emerald-300 uppercase bg-emerald-900/60 px-2 py-0.5 rounded">
+                <span className="text-[10px] font-bold text-emerald-700 uppercase bg-emerald-100 px-2 py-0.5 rounded border border-emerald-200">
                   Anti-Hallucination
                 </span>
               </div>
-              <div className="text-xl font-bold text-white">
+              <div className="text-xl font-bold text-slate-900">
                 ₹{selectedPreset.floorPrice.toLocaleString()}{' '}
-                <span className="text-xs text-slate-400 font-normal">{selectedPreset.unit}</span>
+                <span className="text-xs text-slate-500 font-normal">{selectedPreset.unit}</span>
               </div>
-              <div className="text-[10px] text-slate-400">
+              <div className="text-[10px] text-slate-600">
                 Negative constraint: Strictly zero concession below floor limit.
               </div>
             </div>
 
             {/* Disqualifiers */}
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-semibold text-slate-400">Strictly Disqualified Criteria</label>
+              <label className="text-xs font-semibold text-slate-600">Strictly Disqualified Criteria</label>
               <div className="flex flex-wrap gap-1.5">
                 {selectedPreset.disqualifiers.map((d, i) => (
-                  <span key={i} className="text-[11px] px-2.5 py-1 rounded-lg bg-rose-950/40 border border-rose-800/50 text-rose-300">
+                  <span key={i} className="text-[11px] px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-medium">
                     🚫 {d}
                   </span>
                 ))}
@@ -541,47 +536,47 @@ export default function App() {
           </div>
 
           {/* WhatsApp Post-Call & 8:00 PM Audio Debrief Card */}
-          <div className="bg-[#0e0f17] border border-slate-800/80 rounded-3xl p-5 shadow-xl flex flex-col gap-3">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-              <span className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-violet-400" />
+          <div className="bg-white border border-slate-200/90 rounded-3xl p-5 shadow-xl flex flex-col gap-3">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <span className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-violet-600" />
                 Post-Call WhatsApp & Debrief
               </span>
-              <span className="text-[10px] text-emerald-400 font-mono">Auto-Sync</span>
+              <span className="text-[10px] text-emerald-600 font-mono font-bold">Auto-Sync</span>
             </div>
 
             {/* Compact WhatsApp Bubble */}
-            <div className="bg-[#1f2c34] text-slate-100 rounded-xl p-3 border border-[#2a3942] flex flex-col gap-1.5 text-xs">
+            <div className="bg-emerald-50 text-slate-800 rounded-xl p-3.5 border border-emerald-200 flex flex-col gap-1.5 text-xs shadow-sm">
               <div className="flex justify-between items-center text-[10px]">
-                <span className="font-bold text-emerald-400">🔥 QUALIFIED LEAD DISPATCH</span>
-                <span className="text-slate-400">8:00 PM</span>
+                <span className="font-bold text-emerald-800">🔥 QUALIFIED LEAD DISPATCH</span>
+                <span className="text-slate-500 font-mono">8:00 PM</span>
               </div>
-              <div className="font-semibold text-white">Rahul Sharma ({selectedPreset.category})</div>
-              <div className="text-[11px] text-slate-300">
+              <div className="font-bold text-slate-900">Rahul Sharma ({selectedPreset.category})</div>
+              <div className="text-[11px] text-slate-700">
                 Budget: ₹{selectedPreset.floorPrice.toLocaleString()} | Slot: {rescheduledTime || 'Sunday @ 11:00 AM'}
               </div>
             </div>
 
             {/* 30s Audio Secretary Player */}
-            <div className="bg-slate-900 border border-slate-800 p-3 rounded-xl flex items-center justify-between gap-3">
+            <div className="bg-slate-50 border border-slate-200 p-3 rounded-xl flex items-center justify-between gap-3">
               <button
                 onClick={toggleDebriefAudio}
-                className="h-8 w-8 rounded-full bg-violet-600 hover:bg-violet-500 text-white flex items-center justify-center shrink-0"
+                className="h-8 w-8 rounded-full bg-violet-600 hover:bg-violet-700 text-white flex items-center justify-center shrink-0 shadow-sm transition-transform active:scale-95"
               >
                 {isPlayingAudio ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
               </button>
-              <div className="flex-1 text-[11px] text-slate-300 truncate">
+              <div className="flex-1 text-[11px] text-slate-700 truncate">
                 {isPlayingAudio ? 'Playing 30s audio debrief...' : 'Listen to 30s Evening Spoken Summary'}
               </div>
-              <span className="text-[10px] font-mono text-slate-500">28s</span>
+              <span className="text-[10px] font-mono text-slate-400">28s</span>
             </div>
           </div>
         </section>
 
       </main>
 
-      {/* Exact Vani Footer */}
-      <footer className="border-t border-slate-900/60 bg-[#090a0f] py-6 text-center text-xs text-slate-500">
+      {/* Clean White Vani Footer */}
+      <footer className="border-t border-slate-200 bg-white py-6 text-center text-xs text-slate-500">
         <p>&copy; {new Date().getFullYear()} Vani AI • AgentBharat Edition. Powered by LiveKit, Sarvam AI & Wispr Flow.</p>
       </footer>
     </div>
