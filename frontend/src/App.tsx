@@ -224,12 +224,60 @@ export default function App() {
   const [isPlayingDebrief, setIsPlayingDebrief] = useState(false);
 
   const chatBottomRef = useRef<HTMLDivElement>(null);
+  const activeAudioRef = useRef<HTMLAudioElement | null>(null);
+  const recognitionRef = useRef<any>(null);
 
-  // Speak via Sarvam AI voice synthesis
-  const speakSarvam = (text: string, onEnd?: () => void) => {
+  // Speak via Sarvam AI voice synthesis (calls backend /api/tts for Sarvam Bulbul v3 audio)
+  const speakSarvam = async (text: string, customLang?: string, onEnd?: () => void) => {
+    setIsSarvamSpeaking(true);
+    const langCode = customLang || selectedLang.code;
+
+    try {
+      // Cancel previous speech/audio
+      if (activeAudioRef.current) {
+        activeAudioRef.current.pause();
+        activeAudioRef.current = null;
+      }
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+
+      // Call live Sarvam AI Bulbul v3 TTS via backend
+      const res = await fetch('http://localhost:8000/api/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text: text,
+          language_code: langCode,
+          speaker: langCode === 'te-IN' || langCode === 'ta-IN' ? 'kavitha' : 'ritu'
+        })
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        if (data.status === 'success' && data.audio_base64) {
+          const audio = new Audio('data:audio/wav;base64,' + data.audio_base64);
+          activeAudioRef.current = audio;
+          audio.onended = () => {
+            setIsSarvamSpeaking(false);
+            if (onEnd) onEnd();
+          };
+          audio.onerror = () => {
+            setIsSarvamSpeaking(false);
+            if (onEnd) onEnd();
+          };
+          await audio.play();
+          return;
+        }
+      }
+    } catch (err) {
+      console.warn('Sarvam API call warning, falling back to Web Speech:', err);
+    }
+
+    // Client-side fallback via browser SpeechSynthesis
     if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = langCode;
       utterance.rate = 1.0;
       utterance.onstart = () => setIsSarvamSpeaking(true);
       utterance.onend = () => {
@@ -241,8 +289,62 @@ export default function App() {
         if (onEnd) onEnd();
       };
       window.speechSynthesis.speak(utterance);
+    } else {
+      setIsSarvamSpeaking(false);
+      if (onEnd) onEnd();
     }
   };
+
+  // Toggle Wispr Flow Real-Time Speech Recognition
+  const toggleListening = () => {
+    if (isWisprListening) {
+      if (recognitionRef.current) {
+        try { recognitionRef.current.stop(); } catch (e) {}
+      }
+      setIsWisprListening(false);
+      return;
+    }
+
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      alert("Speech recognition is not supported in this browser. Please use Chrome or Edge, or type your answer.");
+      return;
+    }
+
+    try {
+      const recognition = new SpeechRecognition();
+      recognition.lang = selectedLang.code;
+      recognition.continuous = false;
+      recognition.interimResults = true;
+
+      recognition.onstart = () => {
+        setIsWisprListening(true);
+      };
+
+      recognition.onresult = (event: any) => {
+        const transcript = Array.from(event.results)
+          .map((result: any) => (result as any)[0].transcript)
+          .join('');
+        setUserInput(transcript);
+      };
+
+      recognition.onerror = (event: any) => {
+        console.warn("Speech recognition notice:", event.error);
+        setIsWisprListening(false);
+      };
+
+      recognition.onend = () => {
+        setIsWisprListening(false);
+      };
+
+      recognitionRef.current = recognition;
+      recognition.start();
+    } catch (err) {
+      console.error("Speech recognition startup error:", err);
+      setIsWisprListening(false);
+    }
+  };
+
 
   // When user selects language from Starting Frame
   const handleSelectLanguage = (lang: IndianLanguage) => {
@@ -251,10 +353,10 @@ export default function App() {
     setConversationStage(0);
     setChatLog([{ speaker: 'sarvam', text: lang.greeting }]);
 
-    // Sarvam AI starts by speaking the warm greeting immediately
+    // Sarvam AI starts by speaking the warm greeting immediately in regional language
     setTimeout(() => {
-      speakSarvam(lang.greeting);
-    }, 400);
+      speakSarvam(lang.greeting, lang.code);
+    }, 300);
   };
 
   // Scroll chat to bottom
@@ -282,7 +384,7 @@ export default function App() {
       const nextSpeech = `${selectedLang.acknowledgement} ${selectedLang.pricingQuestion}`;
       setTimeout(() => {
         setChatLog((prev) => [...prev, { speaker: 'sarvam', text: nextSpeech }]);
-        speakSarvam(nextSpeech);
+        speakSarvam(nextSpeech, selectedLang.code);
       }, 700);
     } else if (conversationStage === 1) {
       // Stage 1: Pricing floor provided
@@ -293,7 +395,7 @@ export default function App() {
       const nextSpeech = `Theek hai, ₹22,000 ka strict price floor maine lock kar liya hai. Ab mujhe batayein: ${selectedLang.policyQuestion}`;
       setTimeout(() => {
         setChatLog((prev) => [...prev, { speaker: 'sarvam', text: nextSpeech }]);
-        speakSarvam(nextSpeech);
+        speakSarvam(nextSpeech, selectedLang.code);
       }, 700);
     } else if (conversationStage === 2) {
       // Stage 2: Disqualifiers provided
@@ -303,7 +405,7 @@ export default function App() {
       const nextSpeech = `Bilkul theek. Bachelors aur unqualified inquiries ko reject kiya jayega. Aakhri sawaal: ${selectedLang.actionQuestion}`;
       setTimeout(() => {
         setChatLog((prev) => [...prev, { speaker: 'sarvam', text: nextSpeech }]);
-        speakSarvam(nextSpeech);
+        speakSarvam(nextSpeech, selectedLang.code);
       }, 700);
     } else if (conversationStage === 3) {
       // Stage 3: Action provided -> COMPILATION COMPLETE!
@@ -312,7 +414,7 @@ export default function App() {
 
       setTimeout(() => {
         setChatLog((prev) => [...prev, { speaker: 'sarvam', text: selectedLang.completionMessage }]);
-        speakSarvam(selectedLang.completionMessage, () => {
+        speakSarvam(selectedLang.completionMessage, selectedLang.code, () => {
           setTimeout(() => {
             setScreen('test_call');
           }, 1500);
@@ -320,6 +422,7 @@ export default function App() {
       }, 700);
     }
   };
+
 
   // Toggle Live Inbound Call on Deployed Agent
   const toggleConnection = () => {
@@ -335,7 +438,7 @@ export default function App() {
         const greeting = `Namaste! Aapne ${businessProfile.name} ko call kiya hai. Main aapki kya sahayata kar sakta hoon?`;
         setAgentSpokenResponse(greeting);
         setCallerStatement('Inbound call connected...');
-        speakSarvam(greeting);
+        speakSarvam(greeting, selectedLang.code);
       }, 1000);
     }
   };
@@ -362,7 +465,7 @@ export default function App() {
     setCallerStatement(caller);
     setTimeout(() => {
       setAgentSpokenResponse(reply);
-      speakSarvam(reply);
+      speakSarvam(reply, selectedLang.code);
     }, 600);
   };
 
@@ -525,7 +628,7 @@ export default function App() {
                         <span>{chat.speaker === 'sarvam' ? '🤖 Sarvam AI Companion' : '👤 You (Wispr Flow Speech)'}</span>
                         {chat.speaker === 'sarvam' && (
                           <button
-                            onClick={() => speakSarvam(chat.text)}
+                            onClick={() => speakSarvam(chat.text, selectedLang.code)}
                             className="hover:underline flex items-center gap-0.5 text-violet-700"
                           >
                             <Volume2 className="w-3 h-3" /> Listen
@@ -559,7 +662,8 @@ export default function App() {
                     />
 
                     <button
-                      onClick={() => setIsWisprListening(!isWisprListening)}
+                      onClick={toggleListening}
+                      title="Speak using Wispr Flow"
                       className={`p-2.5 rounded-xl border transition-all ${
                         isWisprListening
                           ? 'bg-rose-600 text-white border-rose-600 animate-pulse'
@@ -979,9 +1083,13 @@ export default function App() {
                       const script = `Namaste! Aaj aapke AgentBharat assistant ne ${businessProfile.name} ke liye call handle kiya. Caller ne ₹${businessProfile.priceFloor.toLocaleString()} ka price floor test kiya, par agent ne successfully guardrail defend kiya aur visit confirm kar di hai.`;
                       if (!isPlayingDebrief) {
                         setIsPlayingDebrief(true);
-                        speakSarvam(script, () => setIsPlayingDebrief(false));
+                        speakSarvam(script, selectedLang.code, () => setIsPlayingDebrief(false));
                       } else {
                         setIsPlayingDebrief(false);
+                        if (activeAudioRef.current) {
+                          activeAudioRef.current.pause();
+                          activeAudioRef.current = null;
+                        }
                         if ('speechSynthesis' in window) window.speechSynthesis.cancel();
                       }
                     }}

@@ -14,6 +14,14 @@ from models import (
     CallSimulationRequest,
     CallSimulationResponse,
 )
+from voice_engine import voice_engine
+from pydantic import BaseModel
+
+class TTSRequest(BaseModel):
+    text: str
+    language_code: str = "hi-IN"
+    speaker: str = "ritu"
+
 
 load_dotenv()
 
@@ -119,6 +127,16 @@ def root():
 @app.get("/api/presets")
 def get_presets():
     return PRESETS
+
+@app.post("/api/tts")
+def generate_speech(req: TTSRequest):
+    result = voice_engine.synthesize_speech(
+        text=req.text,
+        language_code=req.language_code,
+        speaker=req.speaker
+    )
+    return result
+
 
 @app.post("/api/schema/parse", response_model=FourPillarSchema)
 def parse_spoken_rules(req: ParseInputRequest):
