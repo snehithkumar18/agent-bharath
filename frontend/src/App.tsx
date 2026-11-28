@@ -73,6 +73,16 @@ interface ContactQueueItem {
   outcome: string;
 }
 
+interface CallRecording {
+  call_id: string;
+  caller: string;
+  duration: string;
+  outcome: string;
+  badge: string;
+  transcript: string;
+  audio_text: string;
+}
+
 interface CompiledAgent {
   agent_id: string;
   business_name: string;
@@ -87,6 +97,7 @@ interface CompiledAgent {
   system_prompt: string;
   booked_slots?: BookedSlot[];
   contacts_queue?: ContactQueueItem[];
+  call_recordings?: CallRecording[];
   status: string;
 }
 
@@ -137,8 +148,9 @@ export default function App() {
   const [isParsingContacts, setIsParsingContacts] = useState(false);
   const [campaignStatus, setCampaignStatus] = useState<'idle' | 'running'>('idle');
 
-  // WhatsApp Debrief State
+  // WhatsApp Debrief & Recordings State
   const [isPlayingDebrief, setIsPlayingDebrief] = useState(false);
+  const [playingRecId, setPlayingRecId] = useState<string | null>(null);
 
   const activeAudioRef = useRef<HTMLAudioElement | null>(null);
   const recognitionRef = useRef<any>(null);
@@ -564,36 +576,25 @@ export default function App() {
   };
 
   // -------------------------------------------------------------------------
-  // Quick-Test Preset (Jump straight to Inbound Call & Slot Booking with 0 onboarding credits)
+  // Load Pre-Built Hindi Real Estate Demo Business (0 Onboarding Credits)
   // -------------------------------------------------------------------------
   const handleQuickTestInbound = async () => {
     setIsCompiling(true);
     try {
-      const res = await fetch(`${API_BASE}/api/compile-agent`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          business_name: 'Indore Prime Realty',
-          category: 'Real Estate',
-          location: 'Vijay Nagar, Indore',
-          offerings: '2BHK Luxury Rental Flats with Modular Kitchen & Covered Parking',
-          floor_price: 22000,
-          disqualifiers: 'Bachelors, Students, Commercial subletting',
-          action: 'Site Visit & Property Tour',
-          language_code: selectedLang.code,
-          language_name: selectedLang.name,
-        }),
-      });
+      const res = await fetch(`${API_BASE}/api/demo/real-estate-hindi`);
       if (res.ok) {
         const agentData: CompiledAgent = await res.json();
+        const hindiLang = ALL_INDIAN_LANGUAGES.find((l) => l.id === 'hi');
+        if (hindiLang) setSelectedLang(hindiLang);
         setCompiledAgent(agentData);
-        setBookedSlots([]);
+        setBookedSlots(agentData.booked_slots || []);
+        setContactsQueue(agentData.contacts_queue || []);
         setIsCompiling(false);
         setScreen('test_call');
         return;
       }
     } catch (err) {
-      console.error('Quick compile error:', err);
+      console.error('Demo load error:', err);
     }
     setIsCompiling(false);
   };
@@ -940,7 +941,7 @@ export default function App() {
                   className="px-6 py-4 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 border-2 border-slate-200 hover:border-violet-400 font-bold text-sm shadow-sm flex items-center gap-2 transition-all active:scale-95"
                 >
                   <PhoneCall className="w-4 h-4 text-violet-600" />
-                  <span>Quick Test Inbound Call (Save Credits)</span>
+                  <span>Hindi Real Estate Demo (Call + Recordings)</span>
                 </button>
               </div>
               <p className="text-xs text-slate-400">
@@ -1326,6 +1327,60 @@ export default function App() {
                   </button>
                 </div>
               </div>
+
+              {/* Hindi Call Recordings (Sample Business Calls) */}
+              {compiledAgent.call_recordings && compiledAgent.call_recordings.length > 0 && (
+                <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-lg flex flex-col gap-3">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-2">
+                      <Volume2 className="w-4 h-4 text-violet-600" />
+                      कॉल रिकॉर्डिंग्स (Hindi Call Recordings)
+                    </h4>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200">
+                      {compiledAgent.call_recordings.length} Calls
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-2.5">
+                    {compiledAgent.call_recordings.map((rec) => {
+                      const isPlaying = playingRecId === rec.call_id;
+                      return (
+                        <div key={rec.call_id} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col gap-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <div>
+                              <div className="text-xs font-bold text-slate-900">{rec.caller}</div>
+                              <div className="text-[11px] text-slate-500">
+                                {rec.call_id} • {rec.duration} • <span className="font-semibold text-violet-700">{rec.outcome}</span>
+                              </div>
+                            </div>
+                            <button
+                              onClick={() => {
+                                if (isPlaying) {
+                                  stopAllAudio();
+                                  setPlayingRecId(null);
+                                } else {
+                                  setPlayingRecId(rec.call_id);
+                                  speakViaBackend(rec.audio_text, compiledAgent.language_code, () => setPlayingRecId(null));
+                                }
+                              }}
+                              className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
+                                isPlaying
+                                  ? 'bg-rose-600 text-white animate-pulse'
+                                  : 'bg-violet-600 hover:bg-violet-700 text-white'
+                              }`}
+                            >
+                              {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                              <span>{isPlaying ? 'रोकें' : 'सुनें (Play)'}</span>
+                            </button>
+                          </div>
+                          <p className="text-[11px] text-slate-700 leading-relaxed bg-white p-2.5 rounded-xl border border-slate-100">
+                            {rec.transcript}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Right: Booked Slots + Compiled Agent Guardrails + SIP Dispatcher */}

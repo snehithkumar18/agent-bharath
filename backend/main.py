@@ -31,6 +31,92 @@ app.add_middleware(
 compiled_agents: Dict[str, Dict[str, Any]] = {}
 
 
+def seed_hindi_real_estate_demo() -> Dict[str, Any]:
+    """Seed a complete production-ready Hindi Real Estate demo business with Hindi call recordings."""
+    agent_id = "agent-demo-hi"
+    business_name = "इंदौर प्राइम रियल्टी (Indore Prime Realty)"
+    category = "रियल एस्टेट (Real Estate)"
+    location = "विजय नगर, इंदौर (Vijay Nagar, Indore)"
+    offerings = "2BHK और 3BHK सेमी-फर्निश्ड फ्लैट्स, मॉड्यूलर किचन, कवर्ड पार्किंग, 24 घंटे सुरक्षा"
+    floor_price = 22000
+    disqualifiers = "बैचलर्स, कॉलेज स्टूडेंट्स, कमर्शियल सब-लेटिंग (केवल फैमिली के लिए)"
+    action = "रविवार सुबह 11:00 बजे साइट विज़िट (Site Visit)"
+
+    system_prompt = AGENT_CALL_PROMPT_TEMPLATE.format(
+        business_name=business_name,
+        category=category,
+        location=location,
+        offerings=offerings,
+        floor_price=floor_price,
+        disqualifiers=disqualifiers,
+        action=action,
+        language="Hindi",
+    )
+
+    demo_agent = {
+        "agent_id": agent_id,
+        "business_name": business_name,
+        "category": category,
+        "location": location,
+        "offerings": offerings,
+        "floor_price": floor_price,
+        "disqualifiers": disqualifiers,
+        "action": action,
+        "language_code": "hi-IN",
+        "language_name": "Hindi",
+        "system_prompt": system_prompt,
+        "booked_slots": [
+            {
+                "booking_id": "SLOT-HI101",
+                "customer_name": "राजेश वर्मा (परिवार - 3 सदस्य)",
+                "preferred_time": "रविवार सुबह 11:00 बजे",
+                "service": "2BHK फ्लैट साइट विज़िट",
+                "status": "Confirmed",
+            }
+        ],
+        "call_recordings": [
+            {
+                "call_id": "REC-001",
+                "caller": "राजेश वर्मा (+91 98260 11223)",
+                "duration": "0:42",
+                "outcome": "स्लॉट बुक हो गया (Booked)",
+                "badge": "booked",
+                "transcript": "कॉलर: नमस्ते, विजय नगर में 2BHK फ्लैट चाहिए, हम फैमिली के साथ शिफ्ट होना चाहते हैं। एजेंट: नमस्ते राजेश जी! हमारे पास विजय नगर में शानदार 2BHK फ्लैट है, किराया ₹22,000 प्रति माह तय है। क्या मैं रविवार सुबह 11 बजे आपकी विज़िट कन्फर्म कर दूं?",
+                "audio_text": "नमस्ते राजेश जी! हमारे पास विजय नगर में शानदार टू बीएचके फ्लैट उपलब्ध है, जिसका किराया बाईस हज़ार रुपये प्रति माह तय है। आपकी रविवार सुबह ग्यारह बजे की साइट विज़िट कन्फर्म कर दी गई है।",
+            },
+            {
+                "call_id": "REC-002",
+                "caller": "अमित शर्मा (+91 97555 44332)",
+                "duration": "0:35",
+                "outcome": "मोलभाव रोका गया (₹22,000 Floor Held)",
+                "badge": "haggling_blocked",
+                "transcript": "कॉलर: भैया फ्लैट पसंद है, पर हमारा बजट ₹18,000 है, थोड़ा डिस्काउंट कर दो ना? एजेंट: माफ़ कीजिए अमित जी, ओनर ने न्यूनतम किराया ₹22,000 तय किया है जिसमें मेंटेनेंस शामिल है। इससे कम में बुकिंग नहीं हो पाएगी।",
+                "audio_text": "माफ़ कीजिए अमित जी, इस फ्लैट का न्यूनतम किराया बाईस हज़ार रुपये तय है जिसमें मेंटेनेंस भी शामिल है। ओनर के नियमों के अनुसार इससे कम में छूट देना संभव नहीं है।",
+            },
+            {
+                "call_id": "REC-003",
+                "caller": "रोहित एवं दोस्त (+91 99887 76655)",
+                "duration": "0:28",
+                "outcome": "पॉलिसी के तहत अस्वीकृत (No Bachelors)",
+                "badge": "disqualified",
+                "transcript": "कॉलर: हम 3 कॉलेज स्टूडेंट्स हैं, हमें तुरंत फ्लैट चाहिए। एजेंट: नमस्ते! हमारे ओनर के नियमों के अनुसार यह प्रॉपर्टी केवल फैमिली टेनेंट्स के लिए है, बैचलर्स या स्टूडेंट्स को किराए पर देना मना है।",
+                "audio_text": "नमस्ते! हमारे ओनर के नियमों के अनुसार यह प्रॉपर्टी केवल परिवारों के लिए आरक्षित है। बैचलर्स या कॉलेज स्टूडेंट्स को यह फ्लैट किराए पर नहीं दिया जा सकता।",
+            },
+        ],
+        "contacts_queue": [
+            {"id": "CALL-001", "name": "राजेश वर्मा", "phone": "+919826011223", "status": "Queued", "outcome": "Pending"},
+            {"id": "CALL-002", "name": "प्रिया शर्मा", "phone": "+919755544332", "status": "Queued", "outcome": "Pending"},
+            {"id": "CALL-003", "name": "अमित पटेल", "phone": "+919988776655", "status": "Queued", "outcome": "Pending"},
+        ],
+        "status": "deployed",
+    }
+    compiled_agents[agent_id] = demo_agent
+    return demo_agent
+
+
+seed_hindi_real_estate_demo()
+
+
 # ---------------------------------------------------------------------------
 # Models
 # ---------------------------------------------------------------------------
@@ -101,6 +187,12 @@ class CampaignStartRequest(BaseModel):
 @app.get("/")
 def root():
     return {"status": "online", "service": "AgentBharat Engine v2", "agents": len(compiled_agents)}
+
+
+@app.get("/api/demo/real-estate-hindi")
+def get_hindi_real_estate_demo():
+    """Return the pre-built Hindi Real Estate Demo Business with Hindi call recordings & slots."""
+    return compiled_agents.get("agent-demo-hi") or seed_hindi_real_estate_demo()
 
 
 @app.post("/api/tts")
