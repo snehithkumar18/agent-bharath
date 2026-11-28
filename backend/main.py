@@ -365,7 +365,7 @@ def get_greeting(req: GreetingRequest):
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_trigger},
         ],
-        max_tokens=160,
+        max_tokens=650,
     )
     greeting_text = re.sub(r'<think>.*?</think>', '', greeting_text, flags=re.DOTALL).strip()
     audio = tts_speak(greeting_text, req.language_code) if req.enable_tts else {"status": "disabled"}
@@ -416,7 +416,7 @@ def converse(req: ConverseRequest):
     for m in req.messages:
         messages.append({"role": m.role, "content": m.content})
 
-    reply = llm_chat(messages, max_tokens=250)
+    reply = llm_chat(messages, max_tokens=650)
     reply = re.sub(r'<think>.*?</think>', '', reply, flags=re.DOTALL).strip()
 
     is_complete = "COMPILATION_COMPLETE" in reply
@@ -525,7 +525,7 @@ def start_test_call(req: TestCallStartRequest):
         {"role": "system", "content": agent["system_prompt"]},
         {"role": "user", "content": "[System: Incoming phone call connected. Greet the caller warmly in 1 short sentence in your configured language, introduce the business, and ask how you can help.]"},
     ]
-    greeting = llm_chat(messages, max_tokens=150)
+    greeting = llm_chat(messages, max_tokens=650)
     greeting = re.sub(r'<think>.*?</think>', '', greeting, flags=re.DOTALL).strip()
     audio = tts_speak(greeting, agent["language_code"]) if req.enable_tts else {"status": "disabled"}
 
@@ -548,7 +548,7 @@ def test_call(req: TestCallRequest):
             messages.append({"role": h.role, "content": h.content})
     messages.append({"role": "user", "content": req.caller_message})
 
-    raw_reply = llm_chat(messages, max_tokens=220)
+    raw_reply = llm_chat(messages, max_tokens=650)
     raw_reply = re.sub(r'<think>.*?</think>', '', raw_reply, flags=re.DOTALL).strip()
 
     # Extract BOOKED_SLOT if present
