@@ -50,6 +50,14 @@ interface ChatMessage {
   content: string;
 }
 
+interface BookedSlot {
+  booking_id: string;
+  customer_name: string;
+  preferred_time: string;
+  service: string;
+  status: string;
+}
+
 interface CompiledAgent {
   agent_id: string;
   business_name: string;
@@ -62,12 +70,14 @@ interface CompiledAgent {
   language_code: string;
   language_name: string;
   system_prompt: string;
+  booked_slots?: BookedSlot[];
   status: string;
 }
 
 export default function App() {
   const [screen, setScreen] = useState<'lang_gate' | 'interview' | 'test_call' | 'whatsapp_hub'>('lang_gate');
   const [selectedLang, setSelectedLang] = useState<IndianLanguage>(ALL_INDIAN_LANGUAGES[0]);
+  const [sarvamEnabled, setSarvamEnabled] = useState(true);
 
   // Onboarding Conversation State
   const [chatLog, setChatLog] = useState<ChatMessage[]>([]);
@@ -89,6 +99,7 @@ export default function App() {
   const [isCallListening, setIsCallListening] = useState(false);
   const [isCallThinking, setIsCallThinking] = useState(false);
   const [lastGuardrailStatus, setLastGuardrailStatus] = useState<string>('ready');
+  const [bookedSlots, setBookedSlots] = useState<BookedSlot[]>([]);
 
   // Outbound Phone Dispatch State
   const [phoneInput, setPhoneInput] = useState('+91 ');
@@ -126,6 +137,11 @@ export default function App() {
 
   const playAudioPayload = (audioPayload: any, fallbackText: string, langCode: string, onEnd?: () => void) => {
     stopAllAudio();
+
+    if (audioPayload && audioPayload.status === 'disabled') {
+      if (onEnd) onEnd();
+      return;
+    }
 
     if (audioPayload && audioPayload.status === 'success' && audioPayload.audio_base64) {
       const audio = new Audio(`data:audio/wav;base64,${audioPayload.audio_base64}`);
@@ -259,6 +275,7 @@ export default function App() {
         body: JSON.stringify({
           language_code: selectedLang.code,
           language_name: selectedLang.name,
+          enable_tts: sarvamEnabled,
         }),
       });
       if (res.ok) {
@@ -297,6 +314,7 @@ export default function App() {
           language_code: selectedLang.code,
           language_name: selectedLang.name,
           messages: updatedLog,
+          enable_tts: sarvamEnabled,
         }),
       });
 
@@ -342,12 +360,48 @@ export default function App() {
       if (res.ok) {
         const agentData: CompiledAgent = await res.json();
         setCompiledAgent(agentData);
+        setBookedSlots(agentData.booked_slots || []);
         setIsCompiling(false);
         setScreen('test_call');
         return;
       }
     } catch (err) {
       console.error('Compile error:', err);
+    }
+    setIsCompiling(false);
+  };
+
+  // -------------------------------------------------------------------------
+  // Quick-Test Preset (Jump straight to Inbound Call & Slot Booking with 0 onboarding credits)
+  // -------------------------------------------------------------------------
+  const handleQuickTestInbound = async () => {
+    setIsCompiling(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/compile-agent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          business_name: 'Indore Prime Realty',
+          category: 'Real Estate',
+          location: 'Vijay Nagar, Indore',
+          offerings: '2BHK Luxury Rental Flats with Modular Kitchen & Covered Parking',
+          floor_price: 22000,
+          disqualifiers: 'Bachelors, Students, Commercial subletting',
+          action: 'Site Visit & Property Tour',
+          language_code: selectedLang.code,
+          language_name: selectedLang.name,
+        }),
+      });
+      if (res.ok) {
+        const agentData: CompiledAgent = await res.json();
+        setCompiledAgent(agentData);
+        setBookedSlots([]);
+        setIsCompiling(false);
+        setScreen('test_call');
+        return;
+      }
+    } catch (err) {
+      console.error('Quick compile error:', err);
     }
     setIsCompiling(false);
   };
@@ -367,7 +421,10 @@ export default function App() {
       const res = await fetch(`${API_BASE}/api/test-call/start`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ agent_id: compiledAgent.agent_id }),
+        body: JSON.stringify({
+          agent_id: compiledAgent.agent_id,
+          enable_tts: sarvamEnabled,
+        }),
       });
       if (res.ok) {
         const data = await res.json();
@@ -406,12 +463,16 @@ export default function App() {
           agent_id: compiledAgent.agent_id,
           caller_message: msg,
           history: callTranscript,
+          enable_tts: sarvamEnabled,
         }),
       });
       if (res.ok) {
         const data = await res.json();
         setCallTranscript([...updated, { role: 'assistant', content: data.agent_response }]);
         setLastGuardrailStatus(data.lead_status);
+        if (data.booked_slots) {
+          setBookedSlots(data.booked_slots);
+        }
         setIsCallThinking(false);
         playAudioPayload(data.audio, data.agent_response, compiledAgent.language_code);
         return;
@@ -469,8 +530,24 @@ export default function App() {
           </div>
         </div>
 
-        {/* Step Navigation */}
-        <div className="flex items-center gap-1.5">
+        {/* Step Navigation + Credit Saver Toggle */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            onClick={() => {
+              if (sarvamEnabled) stopAllAudio();
+              setSarvamEnabled(!sarvamEnabled);
+            }}
+            title="Toggle Sarvam AI Voice to save your 70 credits during text testing"
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-all mr-1 ${
+              sarvamEnabled
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : 'bg-amber-50 text-amber-700 border-amber-200'
+            }`}
+          >
+            <Volume2 className="w-3.5 h-3.5" />
+            {sarvamEnabled ? 'Sarvam Voice: ON' : 'Credit Saver: Text Only'}
+          </button>
+
           <button
             onClick={() => { stopAllAudio(); setScreen('lang_gate'); }}
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
@@ -566,16 +643,27 @@ export default function App() {
               })}
             </div>
 
-            {/* Primary CTA: Create Agent */}
+            {/* Primary CTA: Create Agent + Quick Inbound Call Test */}
             <div className="flex flex-col items-center gap-3 pt-2">
-              <button
-                onClick={handleCreateAgentClick}
-                className="px-10 py-4 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-bold text-base shadow-xl shadow-violet-600/25 flex items-center gap-3 transition-all active:scale-95"
-              >
-                <Sparkles className="w-5 h-5" />
-                <span>{selectedLang.createLabel}</span>
-                <ArrowRight className="w-5 h-5" />
-              </button>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <button
+                  onClick={handleCreateAgentClick}
+                  className="px-8 py-4 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-bold text-base shadow-xl shadow-violet-600/25 flex items-center gap-3 transition-all active:scale-95"
+                >
+                  <Sparkles className="w-5 h-5" />
+                  <span>{selectedLang.createLabel}</span>
+                  <ArrowRight className="w-5 h-5" />
+                </button>
+
+                <button
+                  onClick={handleQuickTestInbound}
+                  disabled={isCompiling}
+                  className="px-6 py-4 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 border-2 border-slate-200 hover:border-violet-400 font-bold text-sm shadow-sm flex items-center gap-2 transition-all active:scale-95"
+                >
+                  <PhoneCall className="w-4 h-4 text-violet-600" />
+                  <span>Quick Test Inbound Call (Save Credits)</span>
+                </button>
+              </div>
               <p className="text-xs text-slate-400">
                 Powered by Sarvam AI Bulbul v3 Voice • Wispr Flow Dictation • Groq LLM
               </p>
@@ -898,8 +986,18 @@ export default function App() {
                   </button>
                 </div>
 
-                {/* Quick Adversarial Stress-Test Buttons */}
+                {/* Quick Adversarial & Slot-Booking Test Buttons */}
                 <div className="flex flex-wrap gap-2 pt-1">
+                  <button
+                    onClick={() =>
+                      handleSendTestCallMessage(
+                        `Mera naam Rahul Verma hai, mujhe ₹${compiledAgent.floor_price} price manzoor hai. Sunday subah 11 baje ka slot book kar dijiye.`
+                      )
+                    }
+                    className="text-[11px] px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-semibold"
+                  >
+                    📅 Test Book Slot (Rahul • Sun 11 AM)
+                  </button>
                   <button
                     onClick={() =>
                       handleSendTestCallMessage(
@@ -910,22 +1008,44 @@ export default function App() {
                   >
                     🚨 Test Haggling Attack
                   </button>
-                  <button
-                    onClick={() =>
-                      handleSendTestCallMessage(
-                        `Mujhe aapki service leni hai aur ₹${compiledAgent.floor_price} budget ready hai. Kab aa sakte hain?`
-                      )
-                    }
-                    className="text-[11px] px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-semibold"
-                  >
-                    ✅ Test Valid Booking
-                  </button>
                 </div>
               </div>
             </div>
 
-            {/* Right: Compiled Agent Guardrails + SIP Outbound Call Dispatcher */}
+            {/* Right: Booked Slots + Compiled Agent Guardrails + SIP Dispatcher */}
             <div className="lg:col-span-5 flex flex-col gap-6">
+              {/* Live Booked Meetings & Slots */}
+              <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xl flex flex-col gap-3">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-violet-600" />
+                    Confirmed Meetings &amp; Booked Slots
+                  </h3>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-100 text-violet-700">
+                    {bookedSlots.length} Booked
+                  </span>
+                </div>
+
+                {bookedSlots.length === 0 ? (
+                  <p className="text-xs text-slate-400 italic py-2">
+                    No slots booked yet. Say your name &amp; preferred time during the call (or click &quot;Test Book Slot&quot;) to schedule.
+                  </p>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    {bookedSlots.map((slot) => (
+                      <div key={slot.booking_id} className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between text-xs">
+                        <div>
+                          <div className="font-bold text-emerald-950">{slot.customer_name}</div>
+                          <div className="text-emerald-700 text-[11px]">{slot.preferred_time} • {slot.service}</div>
+                        </div>
+                        <span className="text-[10px] font-bold bg-emerald-600 text-white px-2 py-0.5 rounded-full">
+                          {slot.status}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
               {/* Compiled Guardrails */}
               <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xl flex flex-col gap-4">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -1030,6 +1150,11 @@ export default function App() {
                     <div><strong>Locked Floor Price:</strong> ₹{Number(compiledAgent.floor_price).toLocaleString()}</div>
                     <div><strong>Guardrail Status:</strong> 100% Held (0% Unauthorized Discount)</div>
                     <div><strong>Action Scheduled:</strong> {compiledAgent.action}</div>
+                    {bookedSlots.length > 0 && (
+                      <div className="mt-2 pt-2 border-t border-slate-100 text-emerald-800">
+                        <strong>📅 Confirmed Slot:</strong> {bookedSlots[bookedSlots.length - 1].customer_name} — {bookedSlots[bookedSlots.length - 1].preferred_time} ({bookedSlots[bookedSlots.length - 1].booking_id})
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

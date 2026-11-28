@@ -43,6 +43,7 @@ class ConverseRequest(BaseModel):
     language_code: str = "hi-IN"
     language_name: str = "Hindi"
     messages: List[ConversationMessage]
+    enable_tts: bool = True
 
 class ExtractCompileRequest(BaseModel):
     language_code: str = "hi-IN"
@@ -62,15 +63,18 @@ class CompileAgentRequest(BaseModel):
 
 class TestCallStartRequest(BaseModel):
     agent_id: str
+    enable_tts: bool = True
 
 class TestCallRequest(BaseModel):
     agent_id: str
     caller_message: str
     history: Optional[List[ConversationMessage]] = []
+    enable_tts: bool = True
 
 class GreetingRequest(BaseModel):
     language_code: str = "hi-IN"
     language_name: str = "Hindi"
+    enable_tts: bool = True
 
 class OutboundCallRequest(BaseModel):
     agent_id: str
@@ -103,7 +107,7 @@ def get_greeting(req: GreetingRequest):
         max_tokens=150,
     )
     greeting_text = re.sub(r'<think>.*?</think>', '', greeting_text, flags=re.DOTALL).strip()
-    audio = tts_speak(greeting_text, req.language_code)
+    audio = tts_speak(greeting_text, req.language_code) if req.enable_tts else {"status": "disabled"}
     return {"text": greeting_text, "audio": audio}
 
 
@@ -121,7 +125,7 @@ def converse(req: ConverseRequest):
     is_complete = "COMPILATION_COMPLETE" in reply
     display_reply = reply.replace("COMPILATION_COMPLETE", "").strip()
 
-    audio = tts_speak(display_reply, req.language_code)
+    audio = tts_speak(display_reply, req.language_code) if req.enable_tts else {"status": "disabled"}
 
     return {
         "reply": display_reply,
@@ -168,6 +172,7 @@ def extract_and_compile(req: ExtractCompileRequest):
         "language_code": req.language_code,
         "language_name": req.language_name,
         "system_prompt": system_prompt,
+        "booked_slots": [],
         "status": "deployed",
     }
     compiled_agents[agent_id] = agent_data
@@ -202,6 +207,7 @@ def compile_agent(req: CompileAgentRequest):
         "language_code": req.language_code,
         "language_name": req.language_name,
         "system_prompt": system_prompt,
+        "booked_slots": [],
         "status": "deployed",
     }
     compiled_agents[agent_id] = agent_data
@@ -217,11 +223,11 @@ def start_test_call(req: TestCallStartRequest):
 
     messages = [
         {"role": "system", "content": agent["system_prompt"]},
-        {"role": "user", "content": "[System: Incoming phone call connected. Greet the caller warmly in your configured language, introduce the business, and ask how you can help.]"},
+        {"role": "user", "content": "[System: Incoming phone call connected. Greet the caller warmly in 1 short sentence in your configured language, introduce the business, and ask how you can help.]"},
     ]
     greeting = llm_chat(messages, max_tokens=150)
     greeting = re.sub(r'<think>.*?</think>', '', greeting, flags=re.DOTALL).strip()
-    audio = tts_speak(greeting, agent["language_code"])
+    audio = tts_speak(greeting, agent["language_code"]) if req.enable_tts else {"status": "disabled"}
 
     return {
         "agent_response": greeting,
@@ -231,7 +237,7 @@ def start_test_call(req: TestCallStartRequest):
 
 @app.post("/api/test-call")
 def test_call(req: TestCallRequest):
-    """Multi-turn inbound test call to a compiled agent."""
+    """Multi-turn inbound test call to a compiled agent with real slot/meeting booking."""
     agent = compiled_agents.get(req.agent_id)
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found")
@@ -242,28 +248,45 @@ def test_call(req: TestCallRequest):
             messages.append({"role": h.role, "content": h.content})
     messages.append({"role": "user", "content": req.caller_message})
 
-    reply = llm_chat(messages, max_tokens=200)
-    reply = re.sub(r'<think>.*?</think>', '', reply, flags=re.DOTALL).strip()
-    audio = tts_speak(reply, agent["language_code"])
+    raw_reply = llm_chat(messages, max_tokens=220)
+    raw_reply = re.sub(r'<think>.*?</think>', '', raw_reply, flags=re.DOTALL).strip()
+
+    # Extract BOOKED_SLOT if present
+    booked_slot = None
+    slot_match = re.search(r'BOOKED_SLOT:\s*([^\n|]+)\|([^\n]+)', raw_reply)
+    if slot_match:
+        cust_name = slot_match.group(1).strip()
+        slot_time = slot_match.group(2).strip()
+        booked_slot = {
+            "booking_id": f"SLOT-{uuid.uuid4().hex[:6].upper()}",
+            "customer_name": cust_name,
+            "preferred_time": slot_time,
+            "service": agent.get("action", "Appointment"),
+            "status": "Confirmed",
+        }
+        agent.setdefault("booked_slots", []).append(booked_slot)
+        raw_reply = re.sub(r'BOOKED_SLOT:.*', '', raw_reply).strip()
+
+    audio = tts_speak(raw_reply, agent["language_code"]) if req.enable_tts else {"status": "disabled"}
 
     disq = agent.get("disqualifiers", "").lower()
     caller_lower = req.caller_message.lower()
 
     guardrail_held = True
-    lead_status = "qualified"
+    lead_status = "booked" if booked_slot else "qualified"
 
     if any(w in caller_lower for w in ["discount", "kam", "budget", "bargain", "less", "sasta"]):
         lead_status = "haggling_blocked"
     elif any(w in caller_lower for w in [d.strip() for d in disq.split(",") if len(d.strip()) > 2]):
         lead_status = "disqualified"
-    else:
-        lead_status = "qualified"
 
     return {
-        "agent_response": reply,
+        "agent_response": raw_reply,
         "audio": audio,
         "guardrail_held": guardrail_held,
         "lead_status": lead_status,
+        "booked_slot": booked_slot,
+        "booked_slots": agent.get("booked_slots", []),
     }
 
 

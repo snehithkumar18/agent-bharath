@@ -6,11 +6,19 @@ from typing import Dict, Any, Optional, List
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("agentbharath")
 
+# In-memory TTS cache to conserve Sarvam AI credits on repeated phrases
+_tts_cache: Dict[str, Dict[str, Any]] = {}
+
 
 def tts_speak(text: str, language_code: str = "hi-IN") -> Dict[str, Any]:
-    """Call Sarvam AI Bulbul v3 TTS. Returns base64 WAV audio."""
+    """Call Sarvam AI Bulbul v3 TTS with caching. Returns base64 WAV audio."""
     if not config.SARVAM_API_KEY:
         return {"status": "fallback", "mode": "browser", "text": text}
+
+    cache_key = f"{language_code}:{text[:500]}"
+    if cache_key in _tts_cache:
+        logger.info("Serving Sarvam TTS from cache (0 credits used)")
+        return _tts_cache[cache_key]
 
     speaker = config.LANGUAGE_SPEAKERS.get(language_code, "ritu")
     try:
@@ -34,12 +42,14 @@ def tts_speak(text: str, language_code: str = "hi-IN") -> Dict[str, Any]:
         if res.status_code == 200:
             audios = res.json().get("audios", [])
             if audios:
-                return {
+                payload = {
                     "status": "success",
                     "audio_base64": audios[0],
                     "speaker": speaker,
                     "language_code": language_code,
                 }
+                _tts_cache[cache_key] = payload
+                return payload
         logger.warning(f"Sarvam TTS error {res.status_code}: {res.text[:200]}")
     except Exception as e:
         logger.error(f"Sarvam TTS exception: {e}")
@@ -103,10 +113,12 @@ Services: {offerings}.
 RULES:
 1. Minimum price is ₹{floor_price}. Never go below this. If asked for a discount, politely say the price is fixed at ₹{floor_price}.
 2. Strictly decline these profiles: {disqualifiers}.
-3. For valid customers, offer to book: {action}.
-4. Speak in {language} like a real human on a fast phone call.
-5. Keep replies to 1-2 short sentences MAX.
-6. NEVER repeat what the caller just said, NEVER say "I understood...", and NEVER explain internal rules or reasoning. Just answer directly."""
+3. For valid customers, actively help schedule: {action}. Ask for their name and preferred day/time if not given yet.
+4. As soon as the customer gives a name and preferred day/time (and does not violate rules 1 or 2), confirm the booking warmly AND append on a new line at the very end:
+BOOKED_SLOT: <Customer Name> | <Day & Time>
+5. Speak in {language} like a real human on a fast phone call.
+6. Keep spoken replies to 1-2 short sentences MAX.
+7. NEVER repeat what the caller just said, NEVER say "I understood...", and NEVER explain internal rules or reasoning. Just answer directly."""
 
 
 def extract_pillars_from_chat(messages: List[Dict[str, str]], language_name: str) -> Dict[str, Any]:
