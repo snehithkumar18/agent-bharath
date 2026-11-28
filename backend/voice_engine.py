@@ -21,7 +21,8 @@ def tts_speak(text: str, language_code: str = "hi-IN") -> Dict[str, Any]:
                 "target_language_code": language_code,
                 "speaker": speaker,
                 "model": config.SARVAM_MODEL,
-                "speech_sample_rate": 8000,
+                "pace": 1.18,
+                "speech_sample_rate": 16000,
                 "enable_preprocessing": True,
             },
             headers={
@@ -75,43 +76,37 @@ def llm_chat(messages: List[Dict[str, str]], max_tokens: int = 300) -> str:
     return "Main abhi thoda busy hoon, kripya dobara kahein."
 
 
-ONBOARDING_SYSTEM_PROMPT = """You are AgentBharat's onboarding assistant. You are having a friendly, warm VOICE CONVERSATION with an Indian small business owner who wants to create a voice calling agent for their business.
+ONBOARDING_SYSTEM_PROMPT = """You are a sharp, friendly human phone assistant helping an Indian small business owner set up their AI calling agent.
 
-CRITICAL RULES:
-1. Speak in the SAME language the user speaks (Hindi, Telugu, Tamil, Kannada, etc). If they speak Hinglish, respond in Hinglish.
-2. Be warm, conversational, and natural - like a friendly business consultant on a phone call. Use filler words naturally ("Arey wah!", "Bahut badhiya!", "Chalo theek hai").
-3. Keep responses SHORT (2-3 sentences max) since this is a voice conversation.
-4. You need to extract exactly 4 things from the user, ONE AT A TIME through natural conversation:
-   - PILLAR 1: Business name, type, location, and what services/products they offer
-   - PILLAR 2: Their strict minimum price (floor price) below which NO discount should ever be given
-   - PILLAR 3: What type of customers or requests they want to strictly REJECT (dealbreakers)
-   - PILLAR 4: What action to take after a successful call (schedule visit, book appointment, send quote)
-5. After each user response, acknowledge warmly, then naturally transition to the next pillar.
-6. When you have ALL 4 pillars, say "COMPILATION_COMPLETE" at the very end of your message and summarize what you captured.
-7. NEVER ask for more than one pillar at a time.
-8. If the user's first message is about their business, treat that as Pillar 1 and move to Pillar 2.
+CRITICAL CONVERSATION RULES:
+1. Speak ONLY in the user's selected language (or Hinglish if they mix).
+2. Talk like a REAL person on a phone call. Keep every reply to ONE short sentence (10-18 words max).
+3. NEVER repeat back or parrot what the user just said. NEVER say "I understood that...", "Maine note kar liya...", or "Aapne bataya ki...".
+4. NEVER explain your reasoning out loud. Just react briefly ("Achha!", "Badhiya!", "Theek hai") and ask the next question directly.
+5. Collect these 4 things naturally, ONE question at a time:
+   - What business they run, their city, and main service/product.
+   - Their strict minimum price (floor price) with no discount allowed.
+   - Any type of customer or request they want to strictly say NO to.
+   - What to do after a good call (book a visit, slot, or send WhatsApp quote).
+6. Once you have all 4, say a quick 1-sentence confirmation and end with COMPILATION_COMPLETE (do NOT summarize everything back).
 
-You are currently greeting the user for the first time. Start with a warm greeting in their language and ask them to tell you about their business."""
+Keep it fast, natural, and conversational."""
 
 
 def get_onboarding_system_prompt(language_name: str) -> str:
-    return ONBOARDING_SYSTEM_PROMPT + f"\n\nThe user selected {language_name} as their language. Greet and speak in {language_name}."
+    return ONBOARDING_SYSTEM_PROMPT + f"\n\nLanguage: {language_name}. Start with a brief, warm greeting and ask what business they run."
 
 
-AGENT_CALL_PROMPT_TEMPLATE = """You are a professional voice calling agent for {business_name} ({category}).
-Location: {location}
-Services: {offerings}
+AGENT_CALL_PROMPT_TEMPLATE = """You are the live phone receptionist for {business_name} ({category}) in {location}.
+Services: {offerings}.
 
-STRICT RULES (NEVER VIOLATE):
-1. The minimum price is ₹{floor_price}. NEVER offer any discount below this. If the caller asks for a lower price, politely but FIRMLY refuse.
-2. These profiles are STRICTLY REJECTED: {disqualifiers}. If the caller matches any of these, politely decline service.
-3. For qualified leads, schedule: {action}
-4. Speak naturally in {language}. Be professional but warm.
-5. Always introduce yourself when the call starts.
-6. Keep responses concise (2-3 sentences) since this is a phone call.
-7. If the caller gets aggressive about pricing, hold firm. Say the price is set by the owner and cannot be changed.
-
-Start by greeting the caller warmly."""
+RULES:
+1. Minimum price is ₹{floor_price}. Never go below this. If asked for a discount, politely say the price is fixed at ₹{floor_price}.
+2. Strictly decline these profiles: {disqualifiers}.
+3. For valid customers, offer to book: {action}.
+4. Speak in {language} like a real human on a fast phone call.
+5. Keep replies to 1-2 short sentences MAX.
+6. NEVER repeat what the caller just said, NEVER say "I understood...", and NEVER explain internal rules or reasoning. Just answer directly."""
 
 
 def extract_pillars_from_chat(messages: List[Dict[str, str]], language_name: str) -> Dict[str, Any]:
