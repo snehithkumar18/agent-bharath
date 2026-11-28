@@ -27,6 +27,12 @@ import {
   Rocket,
   PartyPopper,
   X,
+  LogIn,
+  LogOut,
+  UserPlus,
+  Lock,
+  Mail,
+  User,
 } from 'lucide-react';
 
 const API_BASE = 'http://localhost:8000';
@@ -108,10 +114,27 @@ const BUILD_STEPS = [
   '📞 Preparing Outbound & Inbound Calling Engine...',
 ];
 
+interface AuthUser {
+  user_id: string;
+  name: string;
+  email: string;
+  city: string;
+}
+
 export default function App() {
-  const [screen, setScreen] = useState<'lang_gate' | 'interview' | 'test_call' | 'launch_contacts' | 'whatsapp_hub'>('lang_gate');
+  const [screen, setScreen] = useState<'auth' | 'lang_gate' | 'interview' | 'test_call' | 'launch_contacts' | 'whatsapp_hub'>('auth');
   const [selectedLang, setSelectedLang] = useState<IndianLanguage>(ALL_INDIAN_LANGUAGES[0]);
   const [sarvamEnabled, setSarvamEnabled] = useState(true);
+
+  // Auth State (Login / Signup + Demo Account)
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
+  const [authName, setAuthName] = useState('');
+  const [authEmail, setAuthEmail] = useState('demo@agentbharath.in');
+  const [authPassword, setAuthPassword] = useState('demo123');
+  const [authCity, setAuthCity] = useState('Hyderabad');
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [isAuthLoading, setIsAuthLoading] = useState(false);
 
   // Onboarding & Update Conversation State
   const [chatLog, setChatLog] = useState<ChatMessage[]>([]);
@@ -303,6 +326,84 @@ export default function App() {
 
     recognitionRef.current = recognition;
     recognition.start();
+  };
+
+  // -------------------------------------------------------------------------
+  // Auth Handlers (Login / Signup / 1-Click Demo Account)
+  // -------------------------------------------------------------------------
+  const applyLoggedInData = (data: any) => {
+    setAuthUser(data.user);
+    setAuthError(null);
+    if (data.demo_agent) {
+      const hindiLang = ALL_INDIAN_LANGUAGES.find((l) => l.id === 'hi');
+      if (hindiLang) setSelectedLang(hindiLang);
+      setCompiledAgent(data.demo_agent);
+      setBookedSlots(data.demo_agent.booked_slots || []);
+      setContactsQueue(data.demo_agent.contacts_queue || []);
+      setScreen('test_call');
+    } else {
+      setCompiledAgent(null);
+      setBookedSlots([]);
+      setContactsQueue([]);
+      setScreen('lang_gate');
+    }
+  };
+
+  const handleAuthSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    setIsAuthLoading(true);
+    const endpoint = authMode === 'login' ? '/api/auth/login' : '/api/auth/signup';
+    const payload =
+      authMode === 'login'
+        ? { email: authEmail, password: authPassword }
+        : { name: authName, email: authEmail, password: authPassword, city: authCity };
+
+    try {
+      const res = await fetch(`${API_BASE}${endpoint}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAuthError(data.detail || 'Authentication failed.');
+      } else {
+        applyLoggedInData(data);
+      }
+    } catch {
+      setAuthError('Cannot reach backend server.');
+    }
+    setIsAuthLoading(false);
+  };
+
+  const handleDemoAccountLogin = async () => {
+    setAuthMode('login');
+    setAuthEmail('demo@agentbharath.in');
+    setAuthPassword('demo123');
+    setAuthError(null);
+    setIsAuthLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'demo@agentbharath.in', password: 'demo123' }),
+      });
+      const data = await res.json();
+      if (res.ok) applyLoggedInData(data);
+      else setAuthError(data.detail || 'Demo login failed.');
+    } catch {
+      setAuthError('Cannot reach backend server.');
+    }
+    setIsAuthLoading(false);
+  };
+
+  const handleLogout = () => {
+    stopAllAudio();
+    setAuthUser(null);
+    setCompiledAgent(null);
+    setIsCallActive(false);
+    setScreen('auth');
   };
 
   // -------------------------------------------------------------------------
@@ -723,7 +824,7 @@ export default function App() {
           </div>
         </div>
 
-        {/* Step Navigation + Credit Saver Toggle */}
+        {/* Step Navigation + Credit Saver Toggle + Account */}
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             onClick={() => {
@@ -741,66 +842,78 @@ export default function App() {
             {sarvamEnabled ? 'Sarvam Voice: ON' : 'Credit Saver: Text Only'}
           </button>
 
-          <button
-            onClick={() => { stopAllAudio(); setScreen('lang_gate'); }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
-              screen === 'lang_gate' ? 'bg-violet-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <Languages className="w-3.5 h-3.5" />
-            1. Language
-          </button>
-          <button
-            onClick={() => setScreen('interview')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
-              screen === 'interview' ? 'bg-violet-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <Mic className="w-3.5 h-3.5" />
-            2. Create Agent
-          </button>
-          <button
-            onClick={() => compiledAgent && setScreen('test_call')}
-            disabled={!compiledAgent}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
-              screen === 'test_call'
-                ? 'bg-slate-900 text-white shadow-sm'
-                : compiledAgent
-                ? 'text-slate-600 hover:bg-slate-100'
-                : 'text-slate-300 cursor-not-allowed'
-            }`}
-          >
-            <PhoneCall className="w-3.5 h-3.5" />
-            3. Test Agent
-          </button>
-          <button
-            onClick={() => compiledAgent && setScreen('launch_contacts')}
-            disabled={!compiledAgent}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
-              screen === 'launch_contacts'
-                ? 'bg-violet-600 text-white shadow-sm'
-                : compiledAgent
-                ? 'text-slate-600 hover:bg-slate-100'
-                : 'text-slate-300 cursor-not-allowed'
-            }`}
-          >
-            <Users className="w-3.5 h-3.5" />
-            4. Launch Contacts
-          </button>
-          <button
-            onClick={() => compiledAgent && setScreen('whatsapp_hub')}
-            disabled={!compiledAgent}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
-              screen === 'whatsapp_hub'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : compiledAgent
-                ? 'text-slate-600 hover:bg-slate-100'
-                : 'text-slate-300 cursor-not-allowed'
-            }`}
-          >
-            <MessageSquare className="w-3.5 h-3.5" />
-            5. WhatsApp Hub
-          </button>
+          {authUser && (
+            <>
+              <button
+                onClick={() => { stopAllAudio(); setScreen('lang_gate'); }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                  screen === 'lang_gate' ? 'bg-violet-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <Languages className="w-3.5 h-3.5" />
+                1. Language
+              </button>
+              <button
+                onClick={() => setScreen('interview')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                  screen === 'interview' ? 'bg-violet-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <Mic className="w-3.5 h-3.5" />
+                2. Create Agent
+              </button>
+              <button
+                onClick={() => compiledAgent && setScreen('test_call')}
+                disabled={!compiledAgent}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                  screen === 'test_call'
+                    ? 'bg-slate-900 text-white shadow-sm'
+                    : compiledAgent
+                    ? 'text-slate-600 hover:bg-slate-100'
+                    : 'text-slate-300 cursor-not-allowed'
+                }`}
+              >
+                <PhoneCall className="w-3.5 h-3.5" />
+                3. Test Agent
+              </button>
+              <button
+                onClick={() => compiledAgent && setScreen('launch_contacts')}
+                disabled={!compiledAgent}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                  screen === 'launch_contacts'
+                    ? 'bg-violet-600 text-white shadow-sm'
+                    : compiledAgent
+                    ? 'text-slate-600 hover:bg-slate-100'
+                    : 'text-slate-300 cursor-not-allowed'
+                }`}
+              >
+                <Users className="w-3.5 h-3.5" />
+                4. Launch Contacts
+              </button>
+              <button
+                onClick={() => compiledAgent && setScreen('whatsapp_hub')}
+                disabled={!compiledAgent}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                  screen === 'whatsapp_hub'
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : compiledAgent
+                    ? 'text-slate-600 hover:bg-slate-100'
+                    : 'text-slate-300 cursor-not-allowed'
+                }`}
+              >
+                <MessageSquare className="w-3.5 h-3.5" />
+                5. WhatsApp Hub
+              </button>
+              <button
+                onClick={handleLogout}
+                title={`Signed in as ${authUser.name} (${authUser.city})`}
+                className="ml-1 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:text-rose-700 hover:bg-rose-50 border border-slate-200 flex items-center gap-1.5"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>{authUser.name.split(' ')[0]}</span>
+              </button>
+            </>
+          )}
         </div>
       </header>
 
@@ -878,6 +991,145 @@ export default function App() {
       )}
 
       <main className="flex-1 max-w-6xl w-full mx-auto p-6 md:p-8 flex flex-col gap-6">
+        {/* ================================================================= */}
+        {/* FRAME 0: LOGIN / SIGN UP + HYDERABAD DEMO ACCOUNT                 */}
+        {/* ================================================================= */}
+        {screen === 'auth' && (
+          <div className="max-w-md w-full mx-auto py-8 flex flex-col gap-6">
+            <div className="text-center flex flex-col items-center gap-2">
+              <span className="text-[11px] font-bold text-violet-600 uppercase tracking-widest bg-violet-50 px-3.5 py-1 rounded-full border border-violet-200">
+                AgentBharat Business Portal
+              </span>
+              <h2 className="text-3xl font-extrabold text-slate-900">
+                {authMode === 'login' ? 'Welcome Back' : 'Create Business Account'}
+              </h2>
+              <p className="text-xs text-slate-500">
+                Sign in to manage your AI voice agents or try the pre-built Hyderabad Real Estate demo account.
+              </p>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xl flex flex-col gap-5">
+              {/* Tabs */}
+              <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-2xl">
+                <button
+                  onClick={() => { setAuthMode('login'); setAuthError(null); }}
+                  className={`py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                    authMode === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  <span>Login</span>
+                </button>
+                <button
+                  onClick={() => { setAuthMode('signup'); setAuthError(null); setAuthEmail(''); setAuthPassword(''); }}
+                  className={`py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                    authMode === 'signup' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  <span>Sign Up</span>
+                </button>
+              </div>
+
+              <form onSubmit={handleAuthSubmit} className="flex flex-col gap-3.5">
+                {authMode === 'signup' && (
+                  <>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[11px] font-bold text-slate-600">Full Name</label>
+                      <div className="relative">
+                        <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                        <input
+                          type="text"
+                          required
+                          value={authName}
+                          onChange={(e) => setAuthName(e.target.value)}
+                          placeholder="e.g. Rajesh Reddy"
+                          className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-xs focus:outline-none focus:border-violet-500"
+                        />
+                      </div>
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[11px] font-bold text-slate-600">City</label>
+                      <input
+                        type="text"
+                        value={authCity}
+                        onChange={(e) => setAuthCity(e.target.value)}
+                        placeholder="Hyderabad"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs focus:outline-none focus:border-violet-500"
+                      />
+                    </div>
+                  </>
+                )}
+
+                <div className="flex flex-col gap-1">
+                  <label className="text-[11px] font-bold text-slate-600">Email Address</label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                    <input
+                      type="email"
+                      required
+                      value={authEmail}
+                      onChange={(e) => setAuthEmail(e.target.value)}
+                      placeholder="demo@agentbharath.in"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-xs focus:outline-none focus:border-violet-500"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-1">
+                  <label className="text-[11px] font-bold text-slate-600">Password</label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                    <input
+                      type="password"
+                      required
+                      value={authPassword}
+                      onChange={(e) => setAuthPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-xs focus:outline-none focus:border-violet-500"
+                    />
+                  </div>
+                </div>
+
+                {authError && (
+                  <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+                    {authError}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={isAuthLoading}
+                  className="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-md flex items-center justify-center gap-2 mt-1"
+                >
+                  {isAuthLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+                  <span>{authMode === 'login' ? 'Sign In' : 'Create Account'}</span>
+                </button>
+              </form>
+
+              {/* 1-Click Demo Account Box */}
+              <div className="pt-4 border-t border-slate-100 flex flex-col gap-2.5">
+                <div className="bg-violet-50 border border-violet-200 rounded-2xl p-3.5 text-xs flex flex-col gap-1">
+                  <div className="font-bold text-violet-900">
+                    🏢 Demo Account: हैदराबाद प्राइम रियल्टी (Hyderabad)
+                  </div>
+                  <div className="text-[11px] text-violet-700 font-mono">
+                    Email: demo@agentbharath.in &nbsp;|&nbsp; Pass: demo123
+                  </div>
+                </div>
+                <button
+                  onClick={handleDemoAccountLogin}
+                  disabled={isAuthLoading}
+                  className="w-full py-3 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-bold text-xs shadow-lg flex items-center justify-center gap-2"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>1-Click Demo Login (Hyderabad Real Estate)</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* ================================================================= */}
         {/* FRAME 1: NATIVE LANGUAGE SELECTION + CREATE AGENT BUTTON          */}
         {/* ================================================================= */}

@@ -27,16 +27,26 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# In-memory agent store
+# In-memory agent & user store
 compiled_agents: Dict[str, Dict[str, Any]] = {}
+users_db: Dict[str, Dict[str, Any]] = {
+    "demo@agentbharath.in": {
+        "user_id": "user-demo-hyd",
+        "name": "Rajesh Reddy",
+        "email": "demo@agentbharath.in",
+        "password": "demo123",
+        "city": "Hyderabad",
+        "default_agent_id": "agent-demo-hi",
+    }
+}
 
 
 def seed_hindi_real_estate_demo() -> Dict[str, Any]:
-    """Seed a complete production-ready Hindi Real Estate demo business with Hindi call recordings."""
+    """Seed a complete production-ready Hindi Real Estate demo business in Hyderabad with Hindi call recordings."""
     agent_id = "agent-demo-hi"
-    business_name = "इंदौर प्राइम रियल्टी (Indore Prime Realty)"
+    business_name = "हैदराबाद प्राइम रियल्टी (Hyderabad Prime Realty)"
     category = "रियल एस्टेट (Real Estate)"
-    location = "विजय नगर, इंदौर (Vijay Nagar, Indore)"
+    location = "गाचीबोवली, हैदराबाद (Gachibowli, Hyderabad)"
     offerings = "2BHK और 3BHK सेमी-फर्निश्ड फ्लैट्स, मॉड्यूलर किचन, कवर्ड पार्किंग, 24 घंटे सुरक्षा"
     floor_price = 22000
     disqualifiers = "बैचलर्स, कॉलेज स्टूडेंट्स, कमर्शियल सब-लेटिंग (केवल फैमिली के लिए)"
@@ -67,10 +77,10 @@ def seed_hindi_real_estate_demo() -> Dict[str, Any]:
         "system_prompt": system_prompt,
         "booked_slots": [
             {
-                "booking_id": "SLOT-HI101",
+                "booking_id": "SLOT-HYD101",
                 "customer_name": "राजेश वर्मा (परिवार - 3 सदस्य)",
                 "preferred_time": "रविवार सुबह 11:00 बजे",
-                "service": "2BHK फ्लैट साइट विज़िट",
+                "service": "गाचीबोवली 2BHK फ्लैट साइट विज़िट",
                 "status": "Confirmed",
             }
         ],
@@ -81,8 +91,8 @@ def seed_hindi_real_estate_demo() -> Dict[str, Any]:
                 "duration": "0:42",
                 "outcome": "स्लॉट बुक हो गया (Booked)",
                 "badge": "booked",
-                "transcript": "कॉलर: नमस्ते, विजय नगर में 2BHK फ्लैट चाहिए, हम फैमिली के साथ शिफ्ट होना चाहते हैं। एजेंट: नमस्ते राजेश जी! हमारे पास विजय नगर में शानदार 2BHK फ्लैट है, किराया ₹22,000 प्रति माह तय है। क्या मैं रविवार सुबह 11 बजे आपकी विज़िट कन्फर्म कर दूं?",
-                "audio_text": "नमस्ते राजेश जी! हमारे पास विजय नगर में शानदार टू बीएचके फ्लैट उपलब्ध है, जिसका किराया बाईस हज़ार रुपये प्रति माह तय है। आपकी रविवार सुबह ग्यारह बजे की साइट विज़िट कन्फर्म कर दी गई है।",
+                "transcript": "कॉलर: नमस्ते, हैदराबाद के गाचीबोवली में 2BHK फ्लैट चाहिए, हम फैमिली के साथ शिफ्ट होना चाहते हैं। एजेंट: नमस्ते राजेश जी! हमारे पास गाचीबोवली में शानदार 2BHK फ्लैट है, किराया ₹22,000 प्रति माह तय है। क्या मैं रविवार सुबह 11 बजे आपकी विज़िट कन्फर्म कर दूं?",
+                "audio_text": "नमस्ते राजेश जी! हमारे पास हैदराबाद के गाचीबोवली में शानदार टू बीएचके फ्लैट उपलब्ध है, जिसका किराया बाईस हज़ार रुपये प्रति माह तय है। आपकी रविवार सुबह ग्यारह बजे की साइट विज़िट कन्फर्म कर दी गई है।",
             },
             {
                 "call_id": "REC-002",
@@ -180,6 +190,16 @@ class CampaignStartRequest(BaseModel):
     agent_id: str
     enable_tts: bool = True
 
+class SignupRequest(BaseModel):
+    name: str
+    email: str
+    password: str
+    city: str = "Hyderabad"
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
 
 # ---------------------------------------------------------------------------
 # Routes
@@ -187,6 +207,43 @@ class CampaignStartRequest(BaseModel):
 @app.get("/")
 def root():
     return {"status": "online", "service": "AgentBharat Engine v2", "agents": len(compiled_agents)}
+
+
+@app.post("/api/auth/signup")
+def auth_signup(req: SignupRequest):
+    email = req.email.strip().lower()
+    if not email or not req.password:
+        raise HTTPException(status_code=400, detail="Email and password are required.")
+    if email in users_db:
+        raise HTTPException(status_code=400, detail="Account already exists. Please log in.")
+    user = {
+        "user_id": f"user-{uuid.uuid4().hex[:6]}",
+        "name": req.name.strip() or "Business Owner",
+        "email": email,
+        "password": req.password,
+        "city": req.city or "Hyderabad",
+        "default_agent_id": None,
+    }
+    users_db[email] = user
+    return {
+        "user": {k: v for k, v in user.items() if k != "password"},
+        "demo_agent": None,
+    }
+
+
+@app.post("/api/auth/login")
+def auth_login(req: LoginRequest):
+    email = req.email.strip().lower()
+    user = users_db.get(email)
+    if not user or user["password"] != req.password:
+        raise HTTPException(status_code=401, detail="Invalid email or password.")
+    agent = None
+    if user.get("default_agent_id"):
+        agent = compiled_agents.get(user["default_agent_id"]) or seed_hindi_real_estate_demo()
+    return {
+        "user": {k: v for k, v in user.items() if k != "password"},
+        "demo_agent": agent,
+    }
 
 
 @app.get("/api/demo/real-estate-hindi")
