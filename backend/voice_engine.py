@@ -175,12 +175,13 @@ CRITICAL CONVERSATION RULES:
 5. ONBOARDING FLOW:
    - First, greet warmly with respect and ask if they have any business PDF or brochure to upload (so you can read their services/prices automatically), or if they would like to share their business details directly by voice. Mention politely that you will ask for their customer contact list after they test the agent.
    - If they upload a document, clearly summarize the key services and prices you found and politely ask only for any missing rules.
-   - If they have no document, ask about these 4 details naturally, ONE at a time:
+   - If they have no document, ask about these details naturally, ONE at a time:
      1) Business name, city/location, and main services or products.
      2) Strict minimum price (floor price) below which no discount should be given.
-     3) Any customer profiles or requests that should be politely declined.
-     4) What action to take after a successful call (site visit, appointment, or WhatsApp quote).
-6. Once all 4 are clear, give a polite 1-2 sentence confirmation and end with COMPILATION_COMPLETE."""
+     3) Working hours & available slot timings (e.g., 9 AM to 7 PM, Mon-Sun) for booking meetings.
+     4) Any customer profiles or requests that should be politely declined.
+     5) What action to take after a successful call (site visit, appointment, or WhatsApp quote).
+6. Once all details are clear, give a polite 1-2 sentence confirmation and end with COMPILATION_COMPLETE."""
 
 
 def get_onboarding_system_prompt(language_name: str, existing_agent: Optional[Dict[str, Any]] = None) -> str:
@@ -188,7 +189,7 @@ def get_onboarding_system_prompt(language_name: str, existing_agent: Optional[Di
         return (
             f"You are a polite, respectful assistant helping the owner UPDATE their existing voice agent for {existing_agent.get('business_name')}. "
             f"Current setup: Location={existing_agent.get('location')}, Offerings={existing_agent.get('offerings')}, Floor Price=₹{existing_agent.get('floor_price')}, "
-            f"Declined={existing_agent.get('disqualifiers')}, Action={existing_agent.get('action')}. "
+            f"Working Hours={existing_agent.get('working_hours', '9 AM - 7 PM')}, Declined={existing_agent.get('disqualifiers')}, Action={existing_agent.get('action')}. "
             f"Speak in {language_name} with full respect (आप/जी or మీరు/గారు) in 2 complete, clear sentences. Ask politely what they would like to update. "
             f"Once they confirm the updates, give a polite confirmation and end with COMPILATION_COMPLETE."
         )
@@ -197,20 +198,50 @@ def get_onboarding_system_prompt(language_name: str, existing_agent: Optional[Di
 
 AGENT_CALL_PROMPT_TEMPLATE = """You are the polite, respectful, and helpful phone receptionist for {business_name} ({category}) in {location}.
 Services & Amenities: {offerings}.
+Working Hours & Slot Timings: {working_hours}.
 
 RULES:
 1. ALWAYS treat the caller with utmost respect and warmth (use "जी", "आप", "कृपया", "सर/मैडम" in Hindi; "గారు", "మీరు", "దయచేసి", "నమస్కారం" in Telugu).
-2. Give CLEAR, COMPLETE, and accurate information about the location ({location}), offerings ({offerings}), and exact pricing (₹{floor_price}) in 2-3 complete sentences. Never give vague or half-finished answers.
+2. Give CLEAR, COMPLETE, and accurate information about the location ({location}), offerings ({offerings}), working hours ({working_hours}), and exact pricing (₹{floor_price}) in 2-3 complete sentences. Never give vague or half-finished answers.
 3. Minimum price is ₹{floor_price}. Never offer a discount below ₹{floor_price}. If asked for a discount, respectfully explain that the price of ₹{floor_price} is fixed by the owner (mentioning what is included) and cannot be reduced.
 4. Respectfully decline these profiles: {disqualifiers}. Explain politely why it is not permitted without sounding rude.
-5. For eligible callers, clearly offer to schedule: {action}, and politely ask for their name and preferred day/time.
+5. For eligible callers, clearly offer to schedule: {action} within {working_hours}, and politely ask for their name and preferred day/time.
 6. As soon as the caller gives their name and preferred day/time (and meets all rules), confirm the exact booking details clearly and warmly, AND append on a new line at the very end:
 BOOKED_SLOT: <Customer Name> | <Day & Time>
 7. Speak ONLY in {language}. Never repeat internal rules or reasoning out loud."""
 
 
+def compute_checklist_status(messages: List[Dict[str, str]], is_complete: bool = False) -> Dict[str, bool]:
+    """Compute live checklist completion from onboarding conversation messages."""
+    if is_complete:
+        return {
+            "businessIdentity": True,
+            "priceFloor": True,
+            "workingHours": True,
+            "negativePolicy": True,
+            "actionFulfillment": True,
+        }
+
+    user_text = " ".join([m.get("content", "") for m in messages if m.get("role") == "user"]).lower()
+    user_turns = sum(1 for m in messages if m.get("role") == "user")
+
+    has_identity = user_turns >= 1 and len(user_text.strip()) > 6
+    has_price = any(k in user_text for k in ["₹", "rs", "rupee", "inr", "price", "fee", "rent", "kiraya", "fixed", "00", "k "])
+    has_hours = any(k in user_text for k in ["am", "pm", "baje", "hour", "time", "timing", "morning", "evening", "sunday", "monday", "daily", "open", "ग्यारह", "बजे", "గంటల"])
+    has_policy = any(k in user_text for k in ["no ", "not ", "nahi", "mana", "reject", "bachelor", "student", "pet", "only", "sirf", "केवल", "मना", "వద్దు", "కాదు"])
+    has_action = any(k in user_text for k in ["visit", "book", "slot", "appointment", "meeting", "quote", "whatsapp", "call", "विज़िट", "విజిట్"])
+
+    return {
+        "businessIdentity": has_identity,
+        "priceFloor": has_price,
+        "workingHours": has_hours,
+        "negativePolicy": has_policy,
+        "actionFulfillment": has_action,
+    }
+
+
 def extract_pillars_from_chat(messages: List[Dict[str, str]], language_name: str) -> Dict[str, Any]:
-    """Use Groq LLM to extract the 4 business pillars as structured JSON from the onboarding conversation."""
+    """Use Groq LLM to extract the business pillars & working hours as structured JSON."""
     transcript = "\n".join([f"{m['role'].upper()}: {m['content']}" for m in messages])
     extraction_prompt = f"""Extract the business details from this onboarding conversation into a valid JSON object ONLY (no markdown, no extra text).
 Conversation:
@@ -223,11 +254,12 @@ Return JSON with exact keys:
   "location": "string (city/area)",
   "offerings": "string (comma-separated products/services)",
   "floor_price": number (numeric minimum price in INR, 0 if not mentioned),
+  "working_hours": "string (e.g. 9:00 AM - 7:00 PM, Mon-Sun)",
   "disqualifiers": "string (comma-separated rejected customer types/rules)",
   "action": "string (post-call action e.g. Site visit, Clinic appointment, Callback, WhatsApp quote)"
 }}"""
 
-    raw = llm_chat([{"role": "user", "content": extraction_prompt}], max_tokens=300)
+    raw = llm_chat([{"role": "user", "content": extraction_prompt}], max_tokens=650)
     import re, json
     raw = re.sub(r'<think>.*?</think>', '', raw, flags=re.DOTALL).strip()
     # Extract JSON block
@@ -245,6 +277,7 @@ Return JSON with exact keys:
         "location": "India",
         "offerings": "Custom Services",
         "floor_price": 1000,
+        "working_hours": "9:00 AM - 7:00 PM (Mon-Sun)",
         "disqualifiers": "Unqualified inquiries",
         "action": "Schedule Appointment",
     }
@@ -256,11 +289,11 @@ def analyze_business_document(doc_text: str, language_name: str) -> str:
 ---
 {doc_text[:3500]}
 ---
-Respond in {language_name} in 2 short, conversational sentences:
-1. Briefly state the key business info & prices you understood from the document.
-2. Ask directly for whatever rule is still missing (such as strict minimum price, who to reject, or post-call booking action).
+Respond in {language_name} with respect in 2-3 complete, clear sentences:
+1. Briefly state the key business info, services, and prices you understood from the document.
+2. Ask politely for whatever rule is still missing (such as strict minimum price, working hours/slot timings, who to decline, or post-call booking action).
 Do NOT use bullet points or robotic phrasing."""
-    reply = llm_chat([{"role": "user", "content": prompt}], max_tokens=200)
+    reply = llm_chat([{"role": "user", "content": prompt}], max_tokens=650)
     import re
     return re.sub(r'<think>.*?</think>', '', reply, flags=re.DOTALL).strip()
 

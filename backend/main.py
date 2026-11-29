@@ -15,6 +15,7 @@ from voice_engine import (
     extract_pillars_from_chat,
     analyze_business_document,
     parse_contacts_text,
+    compute_checklist_status,
 )
 
 load_dotenv()
@@ -52,6 +53,7 @@ def seed_hindi_real_estate_demo() -> Dict[str, Any]:
     location = "गाचीबोवली, हैदराबाद (Gachibowli, Hyderabad)"
     offerings = "2BHK और 3BHK सेमी-फर्निश्ड फ्लैट्स, मॉड्यूलर किचन, कवर्ड पार्किंग, 24 घंटे सुरक्षा"
     floor_price = 22000
+    working_hours = "सुबह 9:00 से शाम 7:00 बजे तक (सोमवार - रविवार)"
     disqualifiers = "बैचलर्स, कॉलेज स्टूडेंट्स, कमर्शियल सब-लेटिंग (केवल फैमिली के लिए)"
     action = "रविवार सुबह 11:00 बजे साइट विज़िट (Site Visit)"
 
@@ -61,6 +63,7 @@ def seed_hindi_real_estate_demo() -> Dict[str, Any]:
         location=location,
         offerings=offerings,
         floor_price=floor_price,
+        working_hours=working_hours,
         disqualifiers=disqualifiers,
         action=action,
         language="Hindi",
@@ -73,6 +76,7 @@ def seed_hindi_real_estate_demo() -> Dict[str, Any]:
         "location": location,
         "offerings": offerings,
         "floor_price": floor_price,
+        "working_hours": working_hours,
         "disqualifiers": disqualifiers,
         "action": action,
         "language_code": "hi-IN",
@@ -138,6 +142,7 @@ def seed_telugu_real_estate_demo() -> Dict[str, Any]:
     location = "జూబ్లీ హిల్స్ & మాదాపూర్, హైదరాబాద్ (Jubilee Hills, Hyderabad)"
     offerings = "3BHK గేటెడ్ కమ్యూనిటీ ఫ్లాట్లు, క్లబ్‌హౌస్, స్విమ్మింగ్ పూల్, 2 కవర్డ్ కార్ పార్కింగ్, పవర్ బ్యాకప్"
     floor_price = 38000
+    working_hours = "ఉదయం 9:30 నుండి రాత్రి 7:00 వరకు (ప్రతి రోజు)"
     disqualifiers = "బ్యాచిలర్స్, పెంపుడు జంతువులు (Pets), 6 నెలల కంటే తక్కువ అద్దె"
     action = "శనివారం సాయంత్రం 4:00 గంటలకు సైట్ విజిట్ (Site Visit)"
 
@@ -147,6 +152,7 @@ def seed_telugu_real_estate_demo() -> Dict[str, Any]:
         location=location,
         offerings=offerings,
         floor_price=floor_price,
+        working_hours=working_hours,
         disqualifiers=disqualifiers,
         action=action,
         language="Telugu",
@@ -159,6 +165,7 @@ def seed_telugu_real_estate_demo() -> Dict[str, Any]:
         "location": location,
         "offerings": offerings,
         "floor_price": floor_price,
+        "working_hours": working_hours,
         "disqualifiers": disqualifiers,
         "action": action,
         "language_code": "te-IN",
@@ -248,6 +255,7 @@ class CompileAgentRequest(BaseModel):
     location: str = ""
     offerings: str = ""
     floor_price: float = 0
+    working_hours: str = "9:00 AM - 7:00 PM (Mon-Sun)"
     disqualifiers: str = ""
     action: str = "schedule_visit"
     language_code: str = "hi-IN"
@@ -421,6 +429,7 @@ async def upload_business_document(
         "extracted_preview": extracted_text[:1000],
         "summary": summary,
         "audio": audio,
+        "checklist": compute_checklist_status([{"role": "user", "content": extracted_text}]),
     }
 
 
@@ -441,17 +450,19 @@ def converse(req: ConverseRequest):
 
     provider = _resolve_provider(req.enable_tts, req.tts_provider)
     audio = tts_speak(display_reply, req.language_code, provider=provider)
+    msg_dicts = [{"role": m.role, "content": m.content} for m in req.messages]
 
     return {
         "reply": display_reply,
         "audio": audio,
         "is_complete": is_complete,
+        "checklist": compute_checklist_status(msg_dicts, is_complete=is_complete),
     }
 
 
 @app.post("/api/extract-and-compile")
 def extract_and_compile(req: ExtractCompileRequest):
-    """Extract 4 pillars from conversation via Groq and compile (or update) the production voice agent."""
+    """Extract 4 pillars + working hours from conversation via Groq and compile (or update) the voice agent."""
     msg_dicts = [{"role": m.role, "content": m.content} for m in req.messages]
     extracted = extract_pillars_from_chat(msg_dicts, req.language_name)
 
@@ -463,6 +474,7 @@ def extract_and_compile(req: ExtractCompileRequest):
     category = extracted.get("category") or (existing["category"] if existing else "Small Business")
     location = extracted.get("location") or (existing["location"] if existing else "India")
     offerings = extracted.get("offerings") or (existing["offerings"] if existing else "Custom Services")
+    working_hours = extracted.get("working_hours") or (existing.get("working_hours") if existing else "9:00 AM - 7:00 PM (Mon-Sun)")
     disqualifiers = extracted.get("disqualifiers") or (existing["disqualifiers"] if existing else "None")
     action = extracted.get("action") or (existing["action"] if existing else "Schedule Visit")
 
@@ -472,6 +484,7 @@ def extract_and_compile(req: ExtractCompileRequest):
         location=location,
         offerings=offerings,
         floor_price=int(floor_price),
+        working_hours=working_hours,
         disqualifiers=disqualifiers,
         action=action,
         language=req.language_name,
@@ -484,6 +497,7 @@ def extract_and_compile(req: ExtractCompileRequest):
         "location": location,
         "offerings": offerings,
         "floor_price": floor_price,
+        "working_hours": working_hours,
         "disqualifiers": disqualifiers,
         "action": action,
         "language_code": req.language_code,
@@ -508,6 +522,7 @@ def compile_agent(req: CompileAgentRequest):
         location=req.location or "India",
         offerings=req.offerings or "General services",
         floor_price=int(req.floor_price),
+        working_hours=req.working_hours,
         disqualifiers=req.disqualifiers or "None specified",
         action=req.action,
         language=req.language_name,
@@ -520,6 +535,7 @@ def compile_agent(req: CompileAgentRequest):
         "location": req.location,
         "offerings": req.offerings,
         "floor_price": req.floor_price,
+        "working_hours": req.working_hours,
         "disqualifiers": req.disqualifiers,
         "action": req.action,
         "language_code": req.language_code,

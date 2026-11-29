@@ -96,6 +96,7 @@ interface CompiledAgent {
   location: string;
   offerings: string;
   floor_price: number;
+  working_hours?: string;
   disqualifiers: string;
   action: string;
   language_code: string;
@@ -152,6 +153,13 @@ export default function App() {
   const [isUpdateMode, setIsUpdateMode] = useState(false);
   const [uploadedDocName, setUploadedDocName] = useState<string | null>(null);
   const [isUploadingDoc, setIsUploadingDoc] = useState(false);
+  const [checklist, setChecklist] = useState({
+    businessIdentity: false,
+    priceFloor: false,
+    workingHours: false,
+    negativePolicy: false,
+    actionFulfillment: false,
+  });
 
   // Compiled Production Agent State
   const [compiledAgent, setCompiledAgent] = useState<CompiledAgent | null>(null);
@@ -440,6 +448,13 @@ export default function App() {
     setScreen('interview');
     setChatLog([]);
     setCompilationReady(false);
+    setChecklist({
+      businessIdentity: false,
+      priceFloor: false,
+      workingHours: false,
+      negativePolicy: false,
+      actionFulfillment: false,
+    });
     setIsAiThinking(true);
 
     try {
@@ -536,6 +551,9 @@ export default function App() {
           { role: 'assistant', content: data.summary },
         ];
         setChatLog(nextLog);
+        if (data.checklist) {
+          setChecklist(data.checklist);
+        }
         setIsUploadingDoc(false);
         playAudioPayload(data.audio, data.summary, selectedLang.code);
         return;
@@ -576,6 +594,9 @@ export default function App() {
         const data = await res.json();
         const nextLog: ChatMessage[] = [...updatedLog, { role: 'assistant', content: data.reply }];
         setChatLog(nextLog);
+        if (data.checklist) {
+          setChecklist(data.checklist);
+        }
         setIsAiThinking(false);
 
         if (data.is_complete) {
@@ -1449,26 +1470,43 @@ export default function App() {
               </div>
 
               <p className="text-xs text-slate-500 leading-relaxed">
-                As you talk with our onboarding assistant, we automatically extract the 4 pillars required to build your custom voice calling agent:
+                As you talk with our onboarding assistant, we automatically extract the 5 pillars required to build your custom voice calling agent:
               </p>
 
               <div className="flex flex-col gap-2.5 text-xs">
                 {[
-                  { num: 1, title: 'Business Identity & Services', desc: 'Name, category, city & what you offer' },
-                  { num: 2, title: 'Non-Negotiable Floor Price', desc: 'Minimum price below which 0% discount is allowed' },
-                  { num: 3, title: 'Negative Policies & Dealbreakers', desc: 'Profiles or requests to strictly reject' },
-                  { num: 4, title: 'Post-Call Fulfillment Action', desc: 'Site visit, appointment, or WhatsApp quote' },
-                ].map((item) => (
-                  <div key={item.num} className="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center gap-3">
-                    <div className="h-7 w-7 rounded-full bg-violet-100 text-violet-700 font-bold flex items-center justify-center shrink-0">
-                      {item.num}
+                  { key: 'businessIdentity' as const, num: 1, title: 'Business Identity & Services', desc: 'Name, category, city & what you offer' },
+                  { key: 'priceFloor' as const, num: 2, title: 'Non-Negotiable Floor Price', desc: 'Minimum price below which 0% discount is allowed' },
+                  { key: 'workingHours' as const, num: 3, title: 'Working Hours & Slot Timings', desc: 'Daily hours when meetings or visits can be booked' },
+                  { key: 'negativePolicy' as const, num: 4, title: 'Negative Policies & Dealbreakers', desc: 'Profiles or requests to strictly reject' },
+                  { key: 'actionFulfillment' as const, num: 5, title: 'Post-Call Fulfillment Action', desc: 'Site visit, appointment, or WhatsApp quote' },
+                ].map((item) => {
+                  const done = checklist[item.key];
+                  return (
+                    <div
+                      key={item.num}
+                      className={`p-3 rounded-2xl border flex items-center gap-3 transition-colors ${
+                        done
+                          ? 'bg-emerald-50/70 border-emerald-200'
+                          : 'bg-slate-50 border-slate-200'
+                      }`}
+                    >
+                      <div
+                        className={`h-7 w-7 rounded-full font-bold flex items-center justify-center shrink-0 transition-colors ${
+                          done
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-violet-100 text-violet-700'
+                        }`}
+                      >
+                        {done ? '✓' : item.num}
+                      </div>
+                      <div>
+                        <div className={`font-bold ${done ? 'text-emerald-900' : 'text-slate-800'}`}>{item.title}</div>
+                        <div className={`text-[11px] ${done ? 'text-emerald-700' : 'text-slate-500'}`}>{item.desc}</div>
+                      </div>
                     </div>
-                    <div>
-                      <div className="font-bold text-slate-800">{item.title}</div>
-                      <div className="text-[11px] text-slate-500">{item.desc}</div>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               <button
@@ -1855,6 +1893,13 @@ export default function App() {
                       ₹{Number(compiledAgent.floor_price).toLocaleString()}
                     </div>
                   </div>
+
+                  {compiledAgent.working_hours && (
+                    <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200">
+                      <div className="text-[10px] font-bold uppercase text-amber-700">Working Hours &amp; Slot Timings</div>
+                      <div className="font-semibold text-amber-900 mt-0.5">{compiledAgent.working_hours}</div>
+                    </div>
+                  )}
 
                   <div className="p-3 rounded-xl bg-rose-50/70 border border-rose-200">
                     <div className="text-[10px] font-bold uppercase text-rose-700">Strictly Rejected</div>
