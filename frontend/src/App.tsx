@@ -35,7 +35,7 @@ import {
   User,
 } from 'lucide-react';
 
-const API_BASE = 'http://localhost:8000';
+const API_BASE = (import.meta as any).env?.VITE_API_URL || (window.location.port === '5173' ? 'http://localhost:8000' : '');
 
 interface IndianLanguage {
   id: string;

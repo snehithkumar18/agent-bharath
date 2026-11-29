@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: agentbharath-api
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: SIMULATION_MODE
+        value: "true"
+
+  - type: web
+    name: agentbharath-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    routes:
+      - type: rewrite
+        source: /api/*
+        destination: https://agentbharath-api.onrender.com/api/*
+      - type: rewrite
+        source: /*
+        destination: /index.html
