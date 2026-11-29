@@ -124,7 +124,10 @@ interface AuthUser {
 export default function App() {
   const [screen, setScreen] = useState<'auth' | 'lang_gate' | 'interview' | 'test_call' | 'launch_contacts' | 'whatsapp_hub'>('auth');
   const [selectedLang, setSelectedLang] = useState<IndianLanguage>(ALL_INDIAN_LANGUAGES[0]);
-  const [sarvamEnabled, setSarvamEnabled] = useState(true);
+  const [ttsProvider, setTtsProvider] = useState<'free' | 'sarvam' | 'off'>('free');
+  const sarvamEnabled = ttsProvider !== 'off';
+  const [sipSoftphone, setSipSoftphone] = useState<any>(null);
+  const [copiedSip, setCopiedSip] = useState(false);
 
   // Auth State (Login / Signup + Demo Account)
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
@@ -188,6 +191,10 @@ export default function App() {
 
   useEffect(() => {
     refreshAgents();
+    fetch(`${API_BASE}/api/sip/softphone-info`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && setSipSoftphone(d))
+      .catch(() => {});
   }, []);
 
   const activeAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -228,7 +235,8 @@ export default function App() {
     }
 
     if (audioPayload && audioPayload.status === 'success' && audioPayload.audio_base64) {
-      const audio = new Audio(`data:audio/wav;base64,${audioPayload.audio_base64}`);
+      const mime = audioPayload.mime_type || 'audio/wav';
+      const audio = new Audio(`data:${mime};base64,${audioPayload.audio_base64}`);
       activeAudioRef.current = audio;
       setIsSarvamSpeaking(true);
 
@@ -271,7 +279,7 @@ export default function App() {
       const res = await fetch(`${API_BASE}/api/tts`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, language_code: langCode }),
+        body: JSON.stringify({ text, language_code: langCode, tts_provider: ttsProvider }),
       });
       if (res.ok) {
         const audio = await res.json();
@@ -440,6 +448,7 @@ export default function App() {
           language_code: selectedLang.code,
           language_name: selectedLang.name,
           enable_tts: sarvamEnabled,
+          tts_provider: ttsProvider,
         }),
       });
       if (res.ok) {
@@ -479,6 +488,7 @@ export default function App() {
           language_code: selectedLang.code,
           language_name: selectedLang.name,
           enable_tts: sarvamEnabled,
+          tts_provider: ttsProvider,
           agent_id: compiledAgent.agent_id,
         }),
       });
@@ -509,6 +519,7 @@ export default function App() {
     formData.append('language_code', selectedLang.code);
     formData.append('language_name', selectedLang.name);
     formData.append('enable_tts', String(sarvamEnabled));
+    formData.append('tts_provider', ttsProvider);
 
     try {
       const res = await fetch(`${API_BASE}/api/upload-document`, {
@@ -554,6 +565,7 @@ export default function App() {
           language_name: selectedLang.name,
           messages: updatedLog,
           enable_tts: sarvamEnabled,
+          tts_provider: ttsProvider,
           agent_id: isUpdateMode && compiledAgent ? compiledAgent.agent_id : null,
         }),
       });
@@ -736,6 +748,7 @@ export default function App() {
         body: JSON.stringify({
           agent_id: compiledAgent.agent_id,
           enable_tts: sarvamEnabled,
+          tts_provider: ttsProvider,
         }),
       });
       if (res.ok) {
@@ -776,6 +789,7 @@ export default function App() {
           caller_message: msg,
           history: callTranscript,
           enable_tts: sarvamEnabled,
+          tts_provider: ttsProvider,
         }),
       });
       if (res.ok) {
@@ -846,18 +860,24 @@ export default function App() {
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             onClick={() => {
-              if (sarvamEnabled) stopAllAudio();
-              setSarvamEnabled(!sarvamEnabled);
+              stopAllAudio();
+              setTtsProvider((prev) => (prev === 'free' ? 'sarvam' : prev === 'sarvam' ? 'off' : 'free'));
             }}
-            title="Toggle Sarvam AI Voice to save your 70 credits during text testing"
+            title="Switch between $0 Free Voice (Unlimited), HD Voice (Credits), or Text Only"
             className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-all mr-1 ${
-              sarvamEnabled
+              ttsProvider === 'free'
                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : ttsProvider === 'sarvam'
+                ? 'bg-violet-50 text-violet-700 border-violet-200'
                 : 'bg-amber-50 text-amber-700 border-amber-200'
             }`}
           >
             <Volume2 className="w-3.5 h-3.5" />
-            {sarvamEnabled ? 'Voice Audio: ON' : 'Credit Saver: Text Only'}
+            {ttsProvider === 'free'
+              ? 'Free Voice ($0)'
+              : ttsProvider === 'sarvam'
+              ? 'HD Voice (Credits)'
+              : 'Text Only'}
           </button>
 
           {authUser && (
@@ -1838,6 +1858,34 @@ export default function App() {
                   <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800 flex items-start gap-2">
                     <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                     <span>{sipNotice}</span>
+                  </div>
+                )}
+
+                {/* $0 Free SIP Softphone (Zoiper / Linphone) */}
+                {sipSoftphone && (
+                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col gap-2 text-[11px]">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-slate-800">📞 Free SIP Softphone (Zoiper / Linphone)</span>
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">$0.00</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <code className="flex-1 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 font-mono text-[10px] text-violet-700 truncate">
+                        {sipSoftphone.sip_uri}
+                      </code>
+                      <button
+                        onClick={() => {
+                          navigator.clipboard?.writeText(sipSoftphone.sip_uri);
+                          setCopiedSip(true);
+                          setTimeout(() => setCopiedSip(false), 1800);
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white font-bold text-[10px]"
+                      >
+                        {copiedSip ? 'Copied!' : 'Copy URI'}
+                      </button>
+                    </div>
+                    <div className="text-slate-500 text-[10px]">
+                      Trunk: <span className="font-mono">{sipSoftphone.inbound_trunk_id}</span> • Rule: <span className="font-mono">{sipSoftphone.dispatch_rule_id}</span>
+                    </div>
                   </div>
                 )}
 

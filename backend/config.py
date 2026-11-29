@@ -36,3 +36,17 @@ LANGUAGE_SPEAKERS = {
     "pa-IN": "ritu",
     "en-IN": "priya",
 }
+
+# $0 Unlimited Edge-TTS Indian Neural Voices
+EDGE_TTS_VOICES = {
+    "hi-IN": "hi-IN-SwaraNeural",
+    "te-IN": "te-IN-ShrutiNeural",
+    "ta-IN": "ta-IN-PallaviNeural",
+    "kn-IN": "kn-IN-SapnaNeural",
+    "mr-IN": "mr-IN-AarohiNeural",
+    "bn-IN": "bn-IN-TanishaaNeural",
+    "gu-IN": "gu-IN-DhwaniNeural",
+    "ml-IN": "ml-IN-SobhanaNeural",
+    "pa-IN": "hi-IN-SwaraNeural",
+    "en-IN": "en-IN-NeerjaNeural",
+}

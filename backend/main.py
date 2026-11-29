@@ -219,6 +219,7 @@ seed_telugu_real_estate_demo()
 class TTSRequest(BaseModel):
     text: str
     language_code: str = "hi-IN"
+    tts_provider: str = "free"
 
 class ConversationMessage(BaseModel):
     role: str  # "user" or "assistant"
@@ -229,6 +230,7 @@ class ConverseRequest(BaseModel):
     language_name: str = "Hindi"
     messages: List[ConversationMessage]
     enable_tts: bool = True
+    tts_provider: str = "free"
     agent_id: Optional[str] = None
 
 class ExtractCompileRequest(BaseModel):
@@ -251,17 +253,20 @@ class CompileAgentRequest(BaseModel):
 class TestCallStartRequest(BaseModel):
     agent_id: str
     enable_tts: bool = True
+    tts_provider: str = "free"
 
 class TestCallRequest(BaseModel):
     agent_id: str
     caller_message: str
     history: Optional[List[ConversationMessage]] = []
     enable_tts: bool = True
+    tts_provider: str = "free"
 
 class GreetingRequest(BaseModel):
     language_code: str = "hi-IN"
     language_name: str = "Hindi"
     enable_tts: bool = True
+    tts_provider: str = "free"
     agent_id: Optional[str] = None
 
 class OutboundCallRequest(BaseModel):
@@ -344,10 +349,16 @@ def get_telugu_real_estate_demo():
     return compiled_agents.get("agent-demo-te") or seed_telugu_real_estate_demo()
 
 
+def _resolve_provider(enable_tts: bool, tts_provider: str) -> str:
+    if not enable_tts or tts_provider == "off":
+        return "off"
+    return tts_provider or "free"
+
+
 @app.post("/api/tts")
 def generate_speech(req: TTSRequest):
-    """Sarvam AI Bulbul v3 TTS"""
-    return tts_speak(req.text, req.language_code)
+    """Synthesize speech via $0 Edge-TTS ('free') or Sarvam Bulbul v3 ('sarvam')."""
+    return tts_speak(req.text, req.language_code, provider=req.tts_provider)
 
 
 @app.post("/api/greeting")
@@ -368,7 +379,8 @@ def get_greeting(req: GreetingRequest):
         max_tokens=650,
     )
     greeting_text = re.sub(r'<think>.*?</think>', '', greeting_text, flags=re.DOTALL).strip()
-    audio = tts_speak(greeting_text, req.language_code) if req.enable_tts else {"status": "disabled"}
+    provider = _resolve_provider(req.enable_tts, req.tts_provider)
+    audio = tts_speak(greeting_text, req.language_code, provider=provider)
     return {"text": greeting_text, "audio": audio}
 
 
@@ -378,6 +390,7 @@ async def upload_business_document(
     language_code: str = Form("hi-IN"),
     language_name: str = Form("Hindi"),
     enable_tts: bool = Form(True),
+    tts_provider: str = Form("free"),
 ):
     """Parse uploaded PDF/TXT business document, summarize what was understood, and continue conversation."""
     content_bytes = await file.read()
@@ -396,7 +409,8 @@ async def upload_business_document(
         raise HTTPException(status_code=400, detail="Uploaded document appears empty or unreadable.")
 
     summary = analyze_business_document(extracted_text, language_name)
-    audio = tts_speak(summary, language_code) if enable_tts else {"status": "disabled"}
+    provider = _resolve_provider(enable_tts, tts_provider)
+    audio = tts_speak(summary, language_code, provider=provider)
 
     return {
         "filename": file.filename,
@@ -409,7 +423,7 @@ async def upload_business_document(
 
 @app.post("/api/converse")
 def converse(req: ConverseRequest):
-    """Conversational onboarding or update - send chat history, get next AI response + Sarvam audio."""
+    """Conversational onboarding or update - send chat history, get next AI response + audio."""
     existing = compiled_agents.get(req.agent_id) if req.agent_id else None
     system_prompt = get_onboarding_system_prompt(req.language_name, existing)
     messages = [{"role": "system", "content": system_prompt}]
@@ -422,7 +436,8 @@ def converse(req: ConverseRequest):
     is_complete = "COMPILATION_COMPLETE" in reply
     display_reply = reply.replace("COMPILATION_COMPLETE", "").strip()
 
-    audio = tts_speak(display_reply, req.language_code) if req.enable_tts else {"status": "disabled"}
+    provider = _resolve_provider(req.enable_tts, req.tts_provider)
+    audio = tts_speak(display_reply, req.language_code, provider=provider)
 
     return {
         "reply": display_reply,
@@ -527,7 +542,8 @@ def start_test_call(req: TestCallStartRequest):
     ]
     greeting = llm_chat(messages, max_tokens=650)
     greeting = re.sub(r'<think>.*?</think>', '', greeting, flags=re.DOTALL).strip()
-    audio = tts_speak(greeting, agent["language_code"]) if req.enable_tts else {"status": "disabled"}
+    provider = _resolve_provider(req.enable_tts, req.tts_provider)
+    audio = tts_speak(greeting, agent["language_code"], provider=provider)
 
     return {
         "agent_response": greeting,
@@ -567,7 +583,8 @@ def test_call(req: TestCallRequest):
         agent.setdefault("booked_slots", []).append(booked_slot)
         raw_reply = re.sub(r'BOOKED_SLOT:.*', '', raw_reply).strip()
 
-    audio = tts_speak(raw_reply, agent["language_code"]) if req.enable_tts else {"status": "disabled"}
+    provider = _resolve_provider(req.enable_tts, req.tts_provider)
+    audio = tts_speak(raw_reply, agent["language_code"], provider=provider)
 
     disq = agent.get("disqualifiers", "").lower()
     caller_lower = req.caller_message.lower()
@@ -687,6 +704,28 @@ def start_calling_campaign(req: CampaignStartRequest):
         "mode": "pstn_sip" if has_sip else "ai_queue_ready",
         "total_calls": len(queue),
         "contacts": queue,
+    }
+
+
+@app.get("/api/sip/softphone-info")
+def get_softphone_info():
+    """Return $0 Software SIP Calling details (Zoiper / Linphone -> LiveKit SIP URI)."""
+    lk_url = os.getenv("LIVEKIT_URL", "wss://vani-7a7s9pkf.livekit.cloud")
+    # Convert wss://<project>.livekit.cloud -> <project>.sip.livekit.cloud
+    host = lk_url.replace("wss://", "").replace("https://", "").split("/")[0]
+    project_slug = host.split(".")[0] if host else "vani-7a7s9pkf"
+    sip_domain = f"{project_slug}.sip.livekit.cloud"
+    return {
+        "sip_domain": sip_domain,
+        "sip_uri": f"sip:+16292893427@{sip_domain}",
+        "inbound_trunk_id": "ST_kZAoMPtscrLu",
+        "dispatch_rule_id": "SDR_RLTWEAK2ecU3",
+        "cost": "$0.00 (Free Wi-Fi / 4G SIP Softphone)",
+        "steps": [
+            "Install Zoiper or Linphone (free) on your phone or PC.",
+            f"Dial or add SIP URI: sip:+16292893427@{sip_domain} (TCP/TLS/UDP).",
+            "Ensure your LiveKit voice worker is running to answer incoming SIP rooms.",
+        ],
     }
 
 
