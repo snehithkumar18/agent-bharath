@@ -1719,8 +1719,8 @@ export default function App() {
                   <div ref={callBottomRef} />
                 </div>
 
-                {/* Speak or Type as Caller */}
-                <div className="flex gap-2 pt-2 border-t border-slate-100">
+                {/* Voice-Only Speak Control for Caller */}
+                <div className="flex flex-col gap-2 pt-2 border-t border-slate-100">
                   <button
                     onClick={() =>
                       startWisprDictation(
@@ -1731,27 +1731,20 @@ export default function App() {
                         (finalText) => handleSendTestCallMessage(finalText)
                       )
                     }
-                    className={`px-3.5 py-2.5 rounded-xl font-bold text-xs flex items-center gap-1.5 ${
-                      isCallListening ? 'bg-rose-600 text-white animate-pulse' : 'bg-violet-600 text-white'
+                    className={`w-full py-3 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all ${
+                      isCallListening
+                        ? 'bg-rose-600 text-white animate-pulse shadow-lg shadow-rose-500/25'
+                        : 'bg-violet-600 hover:bg-violet-700 text-white shadow-md'
                     }`}
                   >
                     {isCallListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-                    <span>{isCallListening ? 'Stop' : 'Speak'}</span>
+                    <span>{isCallListening ? 'Listening... (Click to Stop & Send)' : 'Speak as Customer'}</span>
                   </button>
-                  <input
-                    type="text"
-                    value={callInput}
-                    onChange={(e) => setCallInput(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleSendTestCallMessage()}
-                    placeholder="Speak as a customer (or test bargaining)..."
-                    className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-violet-500"
-                  />
-                  <button
-                    onClick={() => handleSendTestCallMessage()}
-                    className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold"
-                  >
-                    Send
-                  </button>
+                  {isCallListening && callInput && (
+                    <div className="text-[11px] text-slate-500 italic px-1 truncate">
+                      Hearing: &ldquo;{callInput}&rdquo;
+                    </div>
+                  )}
                 </div>
 
                 {/* Quick Adversarial & Slot-Booking Test Buttons */}
