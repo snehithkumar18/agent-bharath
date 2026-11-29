@@ -1,6 +1,7 @@
-import os, re, uuid, json, io
+import os, re, uuid, json, io, base64
 from typing import Dict, Any, List, Optional
-from fastapi import FastAPI, HTTPException, UploadFile, File, Form
+from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Response, Query
+import requests as http_requests
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from dotenv import load_dotenv
@@ -27,8 +28,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# In-memory agent & user store
+# In-memory agent, user, and Twilio audio/call stores
 compiled_agents: Dict[str, Dict[str, Any]] = {}
+twilio_audio_clips: Dict[str, tuple] = {}
+twilio_call_histories: Dict[str, List[Dict[str, str]]] = {}
 users_db: Dict[str, Dict[str, Any]] = {
     "demo@agentbharath.in": {
         "user_id": "user-demo-hyd",
@@ -607,18 +610,156 @@ def test_call(req: TestCallRequest):
     }
 
 
-async def _dial_via_livekit_sip(agent: Dict[str, Any], phone_number: str) -> Dict[str, Any]:
-    """Dispatch Agent Bharath LiveKit worker & dial real mobile via LiveKit SIP Outbound Trunk."""
-    lk_url = os.getenv("LIVEKIT_URL", "")
-    lk_key = os.getenv("LIVEKIT_API_KEY", "")
-    lk_secret = os.getenv("LIVEKIT_API_SECRET") or os.getenv("LIVEKIT_SECRET", "")
-    trunk_id = os.getenv("OUTBOUND_TRUNK_ID", "")
+def _make_twilio_audio_url(text: str, language_code: str, base_url: str, provider: str = "free") -> Optional[str]:
+    """Synthesize speech and store bytes for Twilio <Play>."""
+    res = tts_speak(text, language_code, provider=provider)
+    if res.get("status") == "success" and res.get("audio_base64"):
+        clip_id = uuid.uuid4().hex[:10]
+        raw_bytes = base64.b64decode(res["audio_base64"])
+        mime = res.get("mime_type", "audio/mpeg")
+        twilio_audio_clips[clip_id] = (raw_bytes, mime)
+        return f"{base_url.rstrip('/')}/api/twilio/audio/{clip_id}"
+    return None
 
+
+@app.get("/api/twilio/audio/{clip_id}")
+def serve_twilio_audio(clip_id: str):
+    """Serve generated MP3/WAV audio to Twilio <Play>."""
+    clip = twilio_audio_clips.get(clip_id)
+    if not clip:
+        raise HTTPException(status_code=404, detail="Audio clip not found")
+    raw_bytes, mime = clip
+    return Response(content=raw_bytes, media_type=mime)
+
+
+@app.post("/api/twilio/voice")
+async def twilio_voice_webhook(agent_id: str = Query("agent-demo-hi"), CallSid: str = Form("default")):
+    """Twilio webhook when mobile answers — speaks Hindi/Telugu greeting and listens for speech."""
+    agent = compiled_agents.get(agent_id) or compiled_agents.get("agent-demo-hi")
+    base_url = os.getenv("PUBLIC_WEBHOOK_URL", "").rstrip("/")
+    lang_code = agent["language_code"] if agent else "hi-IN"
+
+    messages = [
+        {"role": "system", "content": agent["system_prompt"]},
+        {"role": "user", "content": "[System: The customer answered your phone call. Greet them warmly and respectfully in 1-2 short sentences and ask how you can help.]"},
+    ]
+    greeting = llm_chat(messages, max_tokens=650)
+    greeting = re.sub(r'<think>.*?</think>', '', greeting, flags=re.DOTALL).strip()
+
+    twilio_call_histories[CallSid] = [{"role": "assistant", "content": greeting}]
+    audio_url = _make_twilio_audio_url(greeting, lang_code, base_url, provider="free") if base_url else None
+
+    gather_url = f"{base_url}/api/twilio/gather?agent_id={agent_id}"
+    play_tag = f"<Play>{audio_url}</Play>" if audio_url else f"<Say language='{lang_code}'>{greeting}</Say>"
+    twiml = (
+        f'<?xml version="1.0" encoding="UTF-8"?>'
+        f'<Response>'
+        f'<Gather input="speech" language="{lang_code}" speechTimeout="auto" action="{gather_url}" method="POST">'
+        f'{play_tag}'
+        f'</Gather>'
+        f'<Say language="{lang_code}">धन्यवाद।</Say>'
+        f'</Response>'
+    )
+    return Response(content=twiml, media_type="application/xml")
+
+
+@app.post("/api/twilio/gather")
+async def twilio_gather_webhook(
+    agent_id: str = Query("agent-demo-hi"),
+    CallSid: str = Form("default"),
+    SpeechResult: str = Form(""),
+):
+    """Twilio webhook when caller finishes speaking on their mobile phone."""
+    agent = compiled_agents.get(agent_id) or compiled_agents.get("agent-demo-hi")
+    base_url = os.getenv("PUBLIC_WEBHOOK_URL", "").rstrip("/")
+    lang_code = agent["language_code"] if agent else "hi-IN"
+
+    history = twilio_call_histories.setdefault(CallSid, [])
+    if SpeechResult.strip():
+        history.append({"role": "user", "content": SpeechResult.strip()})
+
+    messages = [{"role": "system", "content": agent["system_prompt"]}] + history
+    raw_reply = llm_chat(messages, max_tokens=650)
+    raw_reply = re.sub(r'<think>.*?</think>', '', raw_reply, flags=re.DOTALL).strip()
+
+    slot_match = re.search(r'BOOKED_SLOT:\s*([^\n|]+)\|([^\n]+)', raw_reply)
+    if slot_match:
+        agent.setdefault("booked_slots", []).append({
+            "booking_id": f"SLOT-{uuid.uuid4().hex[:6].upper()}",
+            "customer_name": slot_match.group(1).strip(),
+            "preferred_time": slot_match.group(2).strip(),
+            "service": agent.get("action", "Site Visit"),
+            "status": "Confirmed",
+        })
+        raw_reply = re.sub(r'BOOKED_SLOT:.*', '', raw_reply).strip()
+
+    history.append({"role": "assistant", "content": raw_reply})
+    audio_url = _make_twilio_audio_url(raw_reply, lang_code, base_url, provider="free") if base_url else None
+
+    gather_url = f"{base_url}/api/twilio/gather?agent_id={agent_id}"
+    play_tag = f"<Play>{audio_url}</Play>" if audio_url else f"<Say language='{lang_code}'>{raw_reply}</Say>"
+    twiml = (
+        f'<?xml version="1.0" encoding="UTF-8"?>'
+        f'<Response>'
+        f'<Gather input="speech" language="{lang_code}" speechTimeout="auto" action="{gather_url}" method="POST">'
+        f'{play_tag}'
+        f'</Gather>'
+        f'</Response>'
+    )
+    return Response(content=twiml, media_type="application/xml")
+
+
+async def _dial_via_livekit_sip(agent: Dict[str, Any], phone_number: str) -> Dict[str, Any]:
+    """Dial real mobile via Twilio 75-min Programmable Voice OR LiveKit SIP Outbound Trunk."""
     clean_num = re.sub(r"[\s\-]", "", phone_number.strip())
     if len(clean_num) == 10 and clean_num.isdigit():
         clean_num = f"+91{clean_num}"
     elif not clean_num.startswith("+"):
         clean_num = f"+{clean_num}"
+
+    # Priority 1: Twilio Programmable Voice (works with 75-free-minute trial!)
+    tw_sid = os.getenv("TWILIO_ACCOUNT_SID", "")
+    tw_tok = os.getenv("TWILIO_AUTH_TOKEN", "")
+    tw_from = os.getenv("TWILIO_FROM_NUMBER", "")
+    public_url = os.getenv("PUBLIC_WEBHOOK_URL", "").rstrip("/")
+
+    if tw_sid and tw_tok and tw_from and public_url:
+        try:
+            voice_url = f"{public_url}/api/twilio/voice?agent_id={agent['agent_id']}"
+            r = http_requests.post(
+                f"https://api.twilio.com/2010-04-01/Accounts/{tw_sid}/Calls.json",
+                data={"To": clean_num, "From": tw_from, "Url": voice_url, "Method": "POST"},
+                auth=(tw_sid, tw_tok),
+                timeout=12,
+            )
+            data = r.json()
+            if r.status_code in (200, 201):
+                return {
+                    "status": "dispatched",
+                    "mode": "twilio_voice",
+                    "room_name": data.get("sid", ""),
+                    "phone_number": clean_num,
+                    "message": f"Real mobile call ringing on {clean_num} from {tw_from}!",
+                }
+            return {
+                "status": "sip_error",
+                "mode": "browser_webrtc_fallback",
+                "phone_number": clean_num,
+                "message": f"Twilio returned {r.status_code}: {data.get('message', r.text)}",
+            }
+        except Exception as e:
+            return {
+                "status": "sip_error",
+                "mode": "browser_webrtc_fallback",
+                "phone_number": clean_num,
+                "message": f"Twilio call error: {e}",
+            }
+
+    # Priority 2: LiveKit SIP Outbound Trunk
+    lk_url = os.getenv("LIVEKIT_URL", "")
+    lk_key = os.getenv("LIVEKIT_API_KEY", "")
+    lk_secret = os.getenv("LIVEKIT_API_SECRET") or os.getenv("LIVEKIT_SECRET", "")
+    trunk_id = os.getenv("OUTBOUND_TRUNK_ID", "")
 
     if not (lk_url and lk_key and lk_secret and trunk_id):
         return {
