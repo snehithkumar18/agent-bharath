@@ -607,31 +607,90 @@ def test_call(req: TestCallRequest):
     }
 
 
-@app.post("/api/calls/outbound")
-def dispatch_outbound_call(req: OutboundCallRequest):
-    """Vani-style SIP Outbound Call Dispatcher."""
-    agent = compiled_agents.get(req.agent_id)
-    if not agent:
-        raise HTTPException(status_code=404, detail="Agent not found")
+async def _dial_via_livekit_sip(agent: Dict[str, Any], phone_number: str) -> Dict[str, Any]:
+    """Dispatch Agent Bharath LiveKit worker & dial real mobile via LiveKit SIP Outbound Trunk."""
+    lk_url = os.getenv("LIVEKIT_URL", "")
+    lk_key = os.getenv("LIVEKIT_API_KEY", "")
+    lk_secret = os.getenv("LIVEKIT_API_SECRET") or os.getenv("LIVEKIT_SECRET", "")
+    trunk_id = os.getenv("OUTBOUND_TRUNK_ID", "")
 
-    sip_domain = os.getenv("VOBIZ_SIP_DOMAIN", "")
-    sip_trunk_id = os.getenv("VOBIZ_SIP_TRUNK_ID", "")
+    clean_num = re.sub(r"[\s\-]", "", phone_number.strip())
+    if len(clean_num) == 10 and clean_num.isdigit():
+        clean_num = f"+91{clean_num}"
+    elif not clean_num.startswith("+"):
+        clean_num = f"+{clean_num}"
 
-    if not sip_domain or "your_vobiz_sip_domain_here" in sip_domain:
+    if not (lk_url and lk_key and lk_secret and trunk_id):
         return {
             "status": "sip_not_configured",
             "mode": "browser_webrtc_fallback",
-            "message": "Carrier SIP Trunk (Vobiz/Twilio) is not funded/configured for PSTN dialing. Switching seamlessly to live In-Browser Voice Call.",
-            "phone_number": req.phone_number,
-            "agent_id": req.agent_id,
+            "message": "LiveKit SIP Trunk credentials not configured. Switching to live In-Browser Voice Call.",
+            "phone_number": clean_num,
         }
 
-    return {
-        "status": "dispatched",
-        "mode": "pstn_sip",
-        "room_name": f"call-{req.agent_id}-{uuid.uuid4().hex[:6]}",
-        "phone_number": req.phone_number,
-    }
+    from livekit import api as lk_api_mod
+    from livekit.protocol.sip import CreateSIPParticipantRequest
+
+    room_name = f"call-{agent['agent_id']}-{uuid.uuid4().hex[:6]}"
+    lk_api = lk_api_mod.LiveKitAPI(url=lk_url, api_key=lk_key, api_secret=lk_secret)
+
+    try:
+        meta = json.dumps({
+            "agent_id": agent["agent_id"],
+            "business_name": agent["business_name"],
+            "language_code": agent["language_code"],
+            "language_name": agent["language_name"],
+            "system_prompt": agent["system_prompt"],
+            "phone_number": clean_num,
+        })
+
+        # 1. Dispatch AI Voice Worker to the room
+        await lk_api.agent_dispatch.create_dispatch(
+            lk_api_mod.CreateAgentDispatchRequest(
+                agent_name="agent-bharath-worker",
+                room=room_name,
+                metadata=meta,
+            )
+        )
+
+        # 2. Dial the real mobile number via LiveKit SIP Trunk (Twilio Outbound)
+        sip_res = await lk_api.sip.create_sip_participant(
+            CreateSIPParticipantRequest(
+                sip_trunk_id=trunk_id,
+                sip_call_to=clean_num,
+                room_name=room_name,
+                participant_identity=f"sip_{clean_num}",
+                participant_name="Customer",
+                play_dialtone=True,
+            )
+        )
+
+        return {
+            "status": "dispatched",
+            "mode": "pstn_sip",
+            "room_name": room_name,
+            "sip_call_id": getattr(sip_res, "sip_call_id", ""),
+            "phone_number": clean_num,
+            "message": f"Real phone call initiated to {clean_num} via LiveKit SIP Trunk ({trunk_id})!",
+        }
+    except Exception as e:
+        return {
+            "status": "sip_error",
+            "mode": "browser_webrtc_fallback",
+            "phone_number": clean_num,
+            "message": f"Carrier SIP error: {e}",
+        }
+    finally:
+        await lk_api.aclose()
+
+
+@app.post("/api/calls/outbound")
+async def dispatch_outbound_call(req: OutboundCallRequest):
+    """Real Mobile Outbound Call Dispatcher via LiveKit SIP Trunk."""
+    agent = compiled_agents.get(req.agent_id)
+    if not agent:
+        raise HTTPException(status_code=404, detail="Agent not found")
+    return await _dial_via_livekit_sip(agent, req.phone_number)
 
 
 @app.post("/api/upload-contacts")
@@ -679,8 +738,8 @@ def parse_contacts_paste(req: ContactsPasteRequest):
 
 
 @app.post("/api/campaign/start")
-def start_calling_campaign(req: CampaignStartRequest):
-    """Arrange & execute the outbound calling campaign for the queued contacts."""
+async def start_calling_campaign(req: CampaignStartRequest):
+    """Arrange & execute the outbound calling campaign for the queued contacts via LiveKit SIP."""
     agent = compiled_agents.get(req.agent_id)
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found")
@@ -689,20 +748,28 @@ def start_calling_campaign(req: CampaignStartRequest):
     if not queue:
         raise HTTPException(status_code=400, detail="No contacts queued. Please upload a contact list first.")
 
-    sip_domain = os.getenv("VOBIZ_SIP_DOMAIN", "")
-    has_sip = bool(sip_domain and "your_vobiz_sip_domain_here" not in sip_domain)
-
-    for idx, c in enumerate(queue):
-        c["status"] = "SIP Dispatched" if has_sip else "AI Call Scheduled"
-        c["outcome"] = f"Assigned to {agent['business_name']} ({agent['language_name']})"
+    dispatched_count = 0
+    for c in queue:
+        res = await _dial_via_livekit_sip(agent, c["phone"])
+        if res.get("status") == "dispatched":
+            c["status"] = "SIP Ringing"
+            c["outcome"] = f"Room: {res.get('room_name')}"
+            dispatched_count += 1
+        elif res.get("status") == "sip_error":
+            c["status"] = "Carrier Rejected"
+            c["outcome"] = res.get("message", "SIP Error")[:80]
+        else:
+            c["status"] = "AI Call Scheduled"
+            c["outcome"] = f"Assigned to {agent['business_name']} ({agent['language_name']})"
 
     agent["contacts_queue"] = queue
     agent["campaign_status"] = "running"
 
     return {
         "agent_id": req.agent_id,
-        "mode": "pstn_sip" if has_sip else "ai_queue_ready",
+        "mode": "pstn_sip" if dispatched_count > 0 else "ai_queue_ready",
         "total_calls": len(queue),
+        "dispatched_calls": dispatched_count,
         "contacts": queue,
     }
 

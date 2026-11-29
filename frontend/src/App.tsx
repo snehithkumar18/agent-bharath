@@ -821,11 +821,11 @@ export default function App() {
         }),
       });
       const data = await res.json();
-      if (data.status === 'sip_not_configured') {
-        setSipNotice(data.message);
-        startLiveTestCall();
+      if (data.status === 'dispatched') {
+        setSipNotice(`✅ ${data.message} (Room: ${data.room_name})`);
       } else {
-        setSipNotice(`Call dispatched to ${phoneInput} (Room: ${data.room_name})`);
+        setSipNotice(data.message || 'Switching to in-browser voice call.');
+        startLiveTestCall();
       }
     } catch (err) {
       setSipNotice('Could not reach SIP dispatcher. Starting browser voice call.');
