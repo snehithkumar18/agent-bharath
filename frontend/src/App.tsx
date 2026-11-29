@@ -199,6 +199,8 @@ export default function App() {
 
   const activeAudioRef = useRef<HTMLAudioElement | null>(null);
   const recognitionRef = useRef<any>(null);
+  const isCallActiveRef = useRef<boolean>(false);
+  const callTranscriptRef = useRef<ChatMessage[]>([]);
   const chatBottomRef = useRef<HTMLDivElement>(null);
   const callBottomRef = useRef<HTMLDivElement>(null);
   const docInputRef = useRef<HTMLInputElement>(null);
@@ -733,11 +735,23 @@ export default function App() {
   // -------------------------------------------------------------------------
   // Step 3: Live Multi-Turn Test Call with the Newly Built Agent
   // -------------------------------------------------------------------------
+  const listenForNextCallTurn = (langCode: string) => {
+    if (!isCallActiveRef.current) return;
+    startWisprDictation(
+      langCode,
+      (txt) => setCallInput(txt),
+      setIsCallListening,
+      false,
+      (finalText) => handleSendTestCallMessage(finalText)
+    );
+  };
+
   const startLiveTestCall = async () => {
     if (!compiledAgent) return;
     stopAllAudio();
     setIsConnecting(true);
     setCallTranscript([]);
+    callTranscriptRef.current = [];
     setLastGuardrailStatus('ready');
     setSipNotice(null);
 
@@ -754,9 +768,14 @@ export default function App() {
       if (res.ok) {
         const data = await res.json();
         setIsConnecting(false);
+        isCallActiveRef.current = true;
         setIsCallActive(true);
-        setCallTranscript([{ role: 'assistant', content: data.agent_response }]);
-        playAudioPayload(data.audio, data.agent_response, compiledAgent.language_code);
+        const initMsgs: ChatMessage[] = [{ role: 'assistant', content: data.agent_response }];
+        callTranscriptRef.current = initMsgs;
+        setCallTranscript(initMsgs);
+        playAudioPayload(data.audio, data.agent_response, compiledAgent.language_code, () => {
+          listenForNextCallTurn(compiledAgent.language_code);
+        });
         return;
       }
     } catch (err) {
@@ -766,6 +785,11 @@ export default function App() {
   };
 
   const endLiveTestCall = () => {
+    isCallActiveRef.current = false;
+    try {
+      recognitionRef.current?.stop();
+    } catch {}
+    setIsCallListening(false);
     stopAllAudio();
     setIsCallActive(false);
   };
@@ -774,8 +798,13 @@ export default function App() {
     const msg = (overrideMsg ?? callInput).trim();
     if (!msg || !compiledAgent || isCallThinking) return;
 
-    if (!isCallActive) setIsCallActive(true);
-    const updated: ChatMessage[] = [...callTranscript, { role: 'user', content: msg }];
+    if (!isCallActiveRef.current) {
+      isCallActiveRef.current = true;
+      setIsCallActive(true);
+    }
+    const prevHistory = callTranscriptRef.current;
+    const updated: ChatMessage[] = [...prevHistory, { role: 'user', content: msg }];
+    callTranscriptRef.current = updated;
     setCallTranscript(updated);
     setCallInput('');
     setIsCallThinking(true);
@@ -787,20 +816,24 @@ export default function App() {
         body: JSON.stringify({
           agent_id: compiledAgent.agent_id,
           caller_message: msg,
-          history: callTranscript,
+          history: prevHistory,
           enable_tts: sarvamEnabled,
           tts_provider: ttsProvider,
         }),
       });
       if (res.ok) {
         const data = await res.json();
-        setCallTranscript([...updated, { role: 'assistant', content: data.agent_response }]);
+        const nextMsgs: ChatMessage[] = [...updated, { role: 'assistant', content: data.agent_response }];
+        callTranscriptRef.current = nextMsgs;
+        setCallTranscript(nextMsgs);
         setLastGuardrailStatus(data.lead_status);
         if (data.booked_slots) {
           setBookedSlots(data.booked_slots);
         }
         setIsCallThinking(false);
-        playAudioPayload(data.audio, data.agent_response, compiledAgent.language_code);
+        playAudioPayload(data.audio, data.agent_response, compiledAgent.language_code, () => {
+          listenForNextCallTurn(compiledAgent.language_code);
+        });
         return;
       }
     } catch (err) {
@@ -1554,7 +1587,9 @@ export default function App() {
                   {isCallActive
                     ? isSarvamSpeaking
                       ? `${compiledAgent.business_name} AI Speaking...`
-                      : 'Call Active — Speak as a Customer'
+                      : isCallListening
+                      ? '🎙️ Listening to you... (Speak naturally)'
+                      : 'Call Active — Hands-Free Mode'
                     : isConnecting
                     ? 'Connecting Voice Agent...'
                     : 'Agent Built & Ready to Test'}
