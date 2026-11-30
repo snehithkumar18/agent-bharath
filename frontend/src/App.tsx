@@ -125,7 +125,7 @@ interface AuthUser {
 export default function App() {
   const [screen, setScreen] = useState<'auth' | 'lang_gate' | 'interview' | 'test_call' | 'launch_contacts' | 'whatsapp_hub'>('auth');
   const [selectedLang, setSelectedLang] = useState<IndianLanguage>(ALL_INDIAN_LANGUAGES[0]);
-  const [ttsProvider, setTtsProvider] = useState<'sarvam' | 'free'>('sarvam');
+  const [ttsProvider, setTtsProvider] = useState<'sarvam' | 'free'>('free');
   const sarvamEnabled = true;
   const [sipSoftphone, setSipSoftphone] = useState<any>(null);
   const [copiedSip, setCopiedSip] = useState(false);
@@ -930,16 +930,12 @@ export default function App() {
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
-            onClick={() => setTtsProvider((prev) => (prev === 'sarvam' ? 'free' : 'sarvam'))}
-            title="Click to toggle between Sarvam AI HD Voice and Free Voice ($0)"
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-all mr-1 ${
-              ttsProvider === 'sarvam'
-                ? 'bg-violet-50 text-violet-700 border-violet-200'
-                : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-            }`}
+            onClick={() => setTtsProvider('free')}
+            title="100% Free Voice ($0 Edge-TTS & Browser Web Speech)"
+            className="px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-all mr-1 bg-emerald-50 text-emerald-700 border-emerald-200"
           >
             <Volume2 className="w-3.5 h-3.5" />
-            <span>{ttsProvider === 'sarvam' ? 'HD Voice (Sarvam AI)' : 'Free Voice ($0)'}</span>
+            <span>Free Voice ($0)</span>
           </button>
 
           {authUser && (

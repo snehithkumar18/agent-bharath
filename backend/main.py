@@ -369,13 +369,13 @@ def get_telugu_real_estate_demo():
 def _resolve_provider(enable_tts: bool, tts_provider: str) -> str:
     if not enable_tts or tts_provider == "off":
         return "off"
-    return tts_provider or "free"
+    return "free"
 
 
 @app.post("/api/tts")
 def generate_speech(req: TTSRequest):
-    """Synthesize speech via $0 Edge-TTS ('free') or Sarvam Bulbul v3 ('sarvam')."""
-    return tts_speak(req.text, req.language_code, provider=req.tts_provider)
+    """Synthesize speech via $0 Edge-TTS ('free') or browser speech synthesis."""
+    return tts_speak(req.text, req.language_code, provider="free")
 
 
 @app.post("/api/greeting")

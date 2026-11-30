@@ -53,53 +53,16 @@ def _edge_tts_speak(text: str, language_code: str = "hi-IN") -> Optional[Dict[st
 
 
 def tts_speak(text: str, language_code: str = "hi-IN", provider: str = "free") -> Dict[str, Any]:
-    """Synthesize speech via $0 Edge-TTS ('free') or Sarvam Bulbul v3 ('sarvam') with caching."""
+    """Synthesize speech via $0 Edge-TTS ('free') with browser fallback. Zero Sarvam AI credits used."""
     if provider == "off":
         return {"status": "disabled"}
 
-    cache_key = f"{provider}:{language_code}:{text[:500]}"
+    cache_key = f"free:{language_code}:{text[:500]}"
     if cache_key in _tts_cache:
-        logger.info(f"Serving {provider} TTS from cache (0 credits used)")
+        logger.info(f"Serving free Edge-TTS from cache (0 credits used)")
         return _tts_cache[cache_key]
 
-    if provider == "sarvam" and config.SARVAM_API_KEY:
-        speaker = config.LANGUAGE_SPEAKERS.get(language_code, "ritu")
-        try:
-            res = requests.post(
-                config.SARVAM_TTS_URL,
-                json={
-                    "inputs": [text[:500]],
-                    "target_language_code": language_code,
-                    "speaker": speaker,
-                    "model": config.SARVAM_MODEL,
-                    "pace": 1.18,
-                    "speech_sample_rate": 16000,
-                    "enable_preprocessing": True,
-                },
-                headers={
-                    "api-subscription-key": config.SARVAM_API_KEY,
-                    "Content-Type": "application/json",
-                },
-                timeout=12,
-            )
-            if res.status_code == 200:
-                audios = res.json().get("audios", [])
-                if audios:
-                    payload = {
-                        "status": "success",
-                        "audio_base64": audios[0],
-                        "mime_type": "audio/wav",
-                        "speaker": speaker,
-                        "provider": "sarvam",
-                        "language_code": language_code,
-                    }
-                    _tts_cache[cache_key] = payload
-                    return payload
-            logger.warning(f"Sarvam TTS error {res.status_code}: {res.text[:200]}")
-        except Exception as e:
-            logger.error(f"Sarvam TTS exception: {e}")
-
-    # Default or fallback: $0 Unlimited Edge-TTS
+    # Default: $0 Unlimited Edge-TTS Indian Neural Voices
     edge_payload = _edge_tts_speak(text, language_code)
     if edge_payload:
         _tts_cache[cache_key] = edge_payload
