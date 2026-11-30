@@ -611,6 +611,9 @@ def test_call(req: TestCallRequest):
     whatsapp_dispatch = None
     target_wa = (req.owner_whatsapp or agent.get("owner_whatsapp") or "").strip()
     if booked_slot and target_wa:
+        digits = re.sub(r"\D", "", target_wa)
+        if len(digits) == 10:
+            digits = f"91{digits}"
         wa_msg = (
             f"🤖 *AgentBharath — Instant Owner Alert*\n"
             f"Business: *{agent.get('business_name', 'Your Business')}*\n"
@@ -618,7 +621,15 @@ def test_call(req: TestCallRequest):
             f"💰 Floor Price Held: ₹{int(agent.get('floor_price', 0)):,}\n"
             f"🆔 Booking ID: {booked_slot['booking_id']}"
         )
-        whatsapp_dispatch = _send_whatsapp_alert(target_wa, wa_msg)
+        import urllib.parse
+        wa_url = f"https://wa.me/{digits}?text={urllib.parse.quote(wa_msg)}"
+        whatsapp_dispatch = {
+            "status": "ready",
+            "provider": "whatsapp_direct",
+            "to": f"+{digits}",
+            "wa_url": wa_url,
+            "message": wa_msg,
+        }
 
     provider = _resolve_provider(req.enable_tts, req.tts_provider)
     audio = tts_speak(raw_reply, agent["language_code"], provider=provider)

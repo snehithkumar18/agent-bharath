@@ -863,6 +863,9 @@ export default function App() {
         }
         if (data.whatsapp_dispatch) {
           setWhatsappDispatchResult(data.whatsapp_dispatch);
+          if (data.whatsapp_dispatch.wa_url) {
+            window.open(data.whatsapp_dispatch.wa_url, '_blank');
+          }
         }
         setIsCallThinking(false);
         playAudioPayload(data.audio, data.agent_response, compiledAgent.language_code, () => {
@@ -2168,21 +2171,12 @@ export default function App() {
                   if (!whatsappPhone.trim() || isSendingWhatsApp) return;
                   setIsSendingWhatsApp(true);
                   setWhatsappDispatchResult(null);
-                  try {
-                    const res = await fetch(`${API_BASE}/api/whatsapp/send`, {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({
-                        agent_id: compiledAgent.agent_id,
-                        phone: whatsappPhone.trim(),
-                        message: waText,
-                      }),
-                    });
-                    const data = await res.json();
-                    setWhatsappDispatchResult(data);
-                  } catch {
-                    setWhatsappDispatchResult({ status: 'error', detail: 'Could not reach backend.' });
-                  }
+                  window.open(waUrl, '_blank');
+                  setWhatsappDispatchResult({
+                    status: 'ready',
+                    provider: 'whatsapp_direct',
+                    to: `+${waNumber}`,
+                  });
                   setIsSendingWhatsApp(false);
                 };
 
@@ -2230,14 +2224,16 @@ export default function App() {
                     {whatsappDispatchResult && (
                       <div
                         className={`text-[11px] px-3 py-2 rounded-xl border font-medium ${
-                          whatsappDispatchResult.status === 'sent'
+                          whatsappDispatchResult.status === 'sent' || whatsappDispatchResult.status === 'ready'
                             ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                             : 'bg-amber-50 text-amber-800 border-amber-200'
                         }`}
                       >
                         {whatsappDispatchResult.status === 'sent'
                           ? `✅ Sent automatically from AgentBharath (${whatsappDispatchResult.provider}) to ${whatsappDispatchResult.to}`
-                          : `⚠️ ${whatsappDispatchResult.detail || 'Not delivered yet.'} (Tip: On Twilio Sandbox, send your sandbox join code to +1 415 523 8886 from that WhatsApp number once.)`}
+                          : whatsappDispatchResult.status === 'ready'
+                          ? `✅ WhatsApp alert auto-opened for ${whatsappDispatchResult.to} — just tap Send in WhatsApp!`
+                          : `⚠️ ${whatsappDispatchResult.detail || 'Not delivered yet.'}`}
                       </div>
                     )}
                   </div>
