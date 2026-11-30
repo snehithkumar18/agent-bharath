@@ -1006,7 +1006,8 @@ def _send_whatsapp_alert(to_phone: str, message: str, callmebot_apikey: str = ""
 
     twilio_sid = os.getenv("TWILIO_ACCOUNT_SID", "").strip()
     twilio_token = os.getenv("TWILIO_AUTH_TOKEN", "").strip()
-    twilio_wa_from = os.getenv("TWILIO_WHATSAPP_FROM", "whatsapp:+14155238886").strip()
+    default_from = os.getenv("TWILIO_FROM_NUMBER", "+17372212163").strip()
+    twilio_wa_from = os.getenv("TWILIO_WHATSAPP_FROM", f"whatsapp:{default_from}").strip()
     if twilio_sid and twilio_token:
         try:
             r = requests.post(
