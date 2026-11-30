@@ -2,7 +2,7 @@ import os
 from reportlab.lib.pagesizes import landscape, letter
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak, KeepTogether
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak
 from reportlab.pdfgen import canvas
 
 class NumberedCanvas(canvas.Canvas):
@@ -24,27 +24,27 @@ class NumberedCanvas(canvas.Canvas):
 
     def draw_page_decorations(self, page_count):
         self.saveState()
-        # Slide dimensions
         width, height = landscape(letter)
 
-        # Header bar (slides 2+)
         if self._pageNumber > 1:
-            self.setFillColor(colors.HexColor('#7c3aed'))
-            self.rect(40, height - 35, width - 80, 2, fill=True, stroke=False)
+            # Top accent bar
+            self.setFillColor(colors.HexColor('#4f46e5')) # Indigo 600
+            self.rect(40, height - 32, width - 80, 2.5, fill=True, stroke=False)
             
+            # Header labels
             self.setFont("Helvetica-Bold", 8)
-            self.setFillColor(colors.HexColor('#64748b'))
-            self.drawString(40, height - 28, "AGENT BHARAT  |  SCALER x WISPR FLOW HACKATHON 2026")
+            self.setFillColor(colors.HexColor('#475569'))
+            self.drawString(40, height - 25, "AGENT BHARAT  |  SCALER x WISPR FLOW HACKATHON 2026")
             
             self.setFont("Helvetica", 8)
-            self.drawRightString(width - 40, height - 28, "Theme: Livelihoods & Small Business")
+            self.drawRightString(width - 40, height - 25, "Theme: Livelihoods & Small Business  |  Live App: agent-bharath-five.vercel.app")
 
             # Footer
             self.setFont("Helvetica", 8)
             self.setFillColor(colors.HexColor('#94a3b8'))
-            self.drawString(40, 20, "Confidential - Team AGENT BHARATH - Scaler x Wispr Flow Round 2 Submission")
+            self.drawString(40, 18, "Confidential - Team AGENT BHARATH - Finale Round Pitch Deck")
             page_text = f"Slide {self._pageNumber} of {page_count}"
-            self.drawRightString(width - 40, 20, page_text)
+            self.drawRightString(width - 40, 18, page_text)
 
         self.restoreState()
 
@@ -52,104 +52,61 @@ def build_pdf(filename):
     doc = SimpleDocTemplate(
         filename,
         pagesize=landscape(letter),
-        leftMargin=40,
-        rightMargin=40,
-        topMargin=45,
-        bottomMargin=35
+        leftMargin=36,
+        rightMargin=36,
+        topMargin=38,
+        bottomMargin=30
     )
 
     styles = getSampleStyleSheet()
     
-    # Custom Palette
-    c_primary = colors.HexColor('#7c3aed')      # Violet 600
+    # Palette
+    c_primary = colors.HexColor('#4f46e5')      # Indigo 600
+    c_secondary = colors.HexColor('#0891b2')    # Cyan 600
     c_dark = colors.HexColor('#0f172a')         # Slate 900
     c_slate = colors.HexColor('#334155')        # Slate 700
     c_muted = colors.HexColor('#64748b')        # Slate 500
     c_bg_card = colors.HexColor('#f8fafc')      # Slate 50
+    c_card_highlight = colors.HexColor('#eef2ff') # Indigo 50
     c_emerald = colors.HexColor('#059669')      # Emerald 600
-    c_border = colors.HexColor('#e2e8f0')       # Slate 200
+    c_amber = colors.HexColor('#d97706')        # Amber 600
+    c_border = colors.HexColor('#cbd5e1')       # Slate 300
 
     title_cover = ParagraphStyle(
-        'CoverTitle',
-        parent=styles['Normal'],
-        fontName='Helvetica-Bold',
-        fontSize=38,
-        leading=44,
-        textColor=c_dark
+        'CoverTitle', parent=styles['Normal'],
+        fontName='Helvetica-Bold', fontSize=34, leading=38, textColor=c_dark
     )
-
     subtitle_cover = ParagraphStyle(
-        'CoverSubtitle',
-        parent=styles['Normal'],
-        fontName='Helvetica-Bold',
-        fontSize=18,
-        leading=24,
-        textColor=c_primary
+        'CoverSubtitle', parent=styles['Normal'],
+        fontName='Helvetica-Bold', fontSize=16, leading=20, textColor=c_primary
     )
-
     slide_title = ParagraphStyle(
-        'SlideTitle',
-        parent=styles['Normal'],
-        fontName='Helvetica-Bold',
-        fontSize=22,
-        leading=26,
-        textColor=c_dark
+        'SlideTitle', parent=styles['Normal'],
+        fontName='Helvetica-Bold', fontSize=20, leading=24, textColor=c_dark
     )
-
     slide_kicker = ParagraphStyle(
-        'SlideKicker',
-        parent=styles['Normal'],
-        fontName='Helvetica-Bold',
-        fontSize=9,
-        leading=12,
-        textColor=c_primary
+        'SlideKicker', parent=styles['Normal'],
+        fontName='Helvetica-Bold', fontSize=8, leading=10, textColor=c_primary
     )
-
     body_text = ParagraphStyle(
-        'BodyDark',
-        parent=styles['Normal'],
-        fontName='Helvetica',
-        fontSize=10,
-        leading=14,
-        textColor=c_slate
+        'BodyDark', parent=styles['Normal'],
+        fontName='Helvetica', fontSize=8.5, leading=12, textColor=c_slate
     )
-
     card_title = ParagraphStyle(
-        'CardTitle',
-        parent=styles['Normal'],
-        fontName='Helvetica-Bold',
-        fontSize=11,
-        leading=14,
-        textColor=c_dark
+        'CardTitle', parent=styles['Normal'],
+        fontName='Helvetica-Bold', fontSize=9.5, leading=12, textColor=c_dark
     )
-
     card_body = ParagraphStyle(
-        'CardBody',
-        parent=styles['Normal'],
-        fontName='Helvetica',
-        fontSize=9,
-        leading=13,
-        textColor=c_slate
+        'CardBody', parent=styles['Normal'],
+        fontName='Helvetica', fontSize=8, leading=11, textColor=c_slate
     )
-
     stat_num = ParagraphStyle(
-        'StatNum',
-        parent=styles['Normal'],
-        fontName='Helvetica-Bold',
-        fontSize=24,
-        leading=28,
-        textColor=c_primary,
-        alignment=1
+        'StatNum', parent=styles['Normal'],
+        fontName='Helvetica-Bold', fontSize=20, leading=22, textColor=c_primary, alignment=1
     )
-
     stat_label = ParagraphStyle(
-        'StatLabel',
-        parent=styles['Normal'],
-        fontName='Helvetica-Bold',
-        fontSize=9,
-        leading=12,
-        textColor=c_dark,
-        alignment=1
+        'StatLabel', parent=styles['Normal'],
+        fontName='Helvetica-Bold', fontSize=8, leading=10, textColor=c_dark, alignment=1
     )
 
     story = []
@@ -157,250 +114,412 @@ def build_pdf(filename):
     # =========================================================================
     # SLIDE 1: COVER
     # =========================================================================
-    story.append(Spacer(1, 40))
-    story.append(Paragraph("BUILD FOR BHARAT • ROUND 2 BUILD PROTOTYPE", ParagraphStyle(
-        'SubKicker', fontName='Helvetica-Bold', fontSize=10, textColor=c_primary, leading=12
+    story.append(Spacer(1, 25))
+    story.append(Paragraph("SCALER x WISPR FLOW HACKATHON 2026 • ROUND 2 BUILD PHASE SUBMISSION", ParagraphStyle(
+        'SubKicker', fontName='Helvetica-Bold', fontSize=9, textColor=c_primary, leading=11
     )))
-    story.append(Spacer(1, 10))
-    story.append(Paragraph("AGENT BHARAT", title_cover))
-    story.append(Spacer(1, 6))
-    story.append(Paragraph("The Voice-First AI Agent Factory for India's 63 Million Small Businesses", subtitle_cover))
-    story.append(Spacer(1, 15))
+    story.append(Spacer(1, 8))
+    story.append(Paragraph("AGENT BHARAT 🇮🇳", title_cover))
+    story.append(Spacer(1, 4))
+    story.append(Paragraph("The Autonomous Voice-First AI Agent Platform for India's 63 Million Small Businesses", subtitle_cover))
+    story.append(Spacer(1, 12))
     story.append(Paragraph(
-        "Zero text prompt engineering. Zero typing. Built with Wispr Flow code-switching dictation, "
-        "Sarvam AI regional voice synthesis, and locked anti-hallucination guardrails.",
+        "Zero text prompt engineering. Zero typing. Built with Wispr Flow speech dictation, "
+        "Sarvam AI regional voice synthesis, deterministic 5-pillar guardrails, and automated WhatsApp CRM debriefs.",
         body_text
     ))
-    story.append(Spacer(1, 45))
+    story.append(Spacer(1, 25))
 
     meta_table_data = [
         [
-            Paragraph("<b>Team:</b> AGENT BHARATH", body_text),
-            Paragraph("<b>Hackathon:</b> Scaler × Wispr Flow 2026", body_text),
-            Paragraph("<b>Theme:</b> Livelihoods & Small Business", body_text),
+            Paragraph("<b>Team Name:</b> AGENT BHARATH", body_text),
+            Paragraph("<b>Hackathon Theme:</b> Livelihoods & Small Business", body_text),
+            Paragraph("<b>Lead Developer:</b> BARKAM SNEHITH KUMAR", body_text),
         ],
         [
-            Paragraph("<b>Author:</b> BARKAM SNEHITH KUMAR", body_text),
-            Paragraph("<b>Submission Date:</b> November 2026", body_text),
-            Paragraph("<b>Status:</b> Round 2 Production Build", body_text),
+            Paragraph("<b>Live Prototype URL:</b> <font color='#4f46e5'><u>agent-bharath-five.vercel.app</u></font>", body_text),
+            Paragraph("<b>Evaluation Mode:</b> Zero-Key In-Browser Free Audio Testing", body_text),
+            Paragraph("<b>GitHub:</b> github.com/snehithkumar18/agent-bharath", body_text),
         ]
     ]
-    meta_table = Table(meta_table_data, colWidths=[240, 240, 240])
-    meta_table.setStyle(TableStyle([
-        ('BACKGROUND', (0,0), (-1,-1), c_bg_card),
-        ('BOX', (0,0), (-1,-1), 1, c_border),
-        ('INNERGRID', (0,0), (-1,-1), 0.5, c_border),
+    t_meta = Table(meta_table_data, colWidths=[240, 250, 240])
+    t_meta.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,-1), c_card_highlight),
+        ('BOX', (0,0), (-1,-1), 1, colors.HexColor('#c7d2fe')),
+        ('INNERGRID', (0,0), (-1,-1), 0.5, colors.HexColor('#e0e7ff')),
         ('TOPPADDING', (0,0), (-1,-1), 8),
         ('BOTTOMPADDING', (0,0), (-1,-1), 8),
-        ('LEFTPADDING', (0,0), (-1,-1), 12),
-        ('RIGHTPADDING', (0,0), (-1,-1), 12),
+        ('LEFTPADDING', (0,0), (-1,-1), 10),
+        ('RIGHTPADDING', (0,0), (-1,-1), 10),
     ]))
-    story.append(meta_table)
+    story.append(t_meta)
+    story.append(Spacer(1, 20))
+
+    banner_data = [
+        [
+            Paragraph("<b>10 Indian Languages</b><br/><font color='#64748b' size=7.5>Hindi, Hinglish, Telugu, Tamil, Marathi, Bengali, Kannada, Gujarati, Malayalam, English</font>", card_body),
+            Paragraph("<b>Sub-400ms Latency</b><br/><font color='#64748b' size=7.5>Instant natural turn-taking with Groq Llama-3-70B and Sarvam streaming</font>", card_body),
+            Paragraph("<b>Anti-Haggling Guardrails</b><br/><font color='#64748b' size=7.5>Firm floor price & policy enforcement guaranteed in deterministic code</font>", card_body),
+            Paragraph("<b>WhatsApp Audio Debrief</b><br/><font color='#64748b' size=7.5>Evening voice debrief + instant verified lead alert cards to merchant</font>", card_body),
+        ]
+    ]
+    t_banner = Table(banner_data, colWidths=[180, 180, 180, 180])
+    t_banner.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,-1), c_bg_card),
+        ('BOX', (0,0), (-1,-1), 1, c_border),
+        ('TOPPADDING', (0,0), (-1,-1), 8),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 8),
+        ('LEFTPADDING', (0,0), (-1,-1), 8),
+        ('RIGHTPADDING', (0,0), (-1,-1), 8),
+    ]))
+    story.append(t_banner)
     story.append(PageBreak())
 
     # =========================================================================
-    # SLIDE 2: THE PROBLEM IN BHARAT
+    # SLIDE 2: THE PROBLEM & MARKET OPPORTUNITY
     # =========================================================================
-    story.append(Paragraph("01 / PROBLEM STATEMENT", slide_kicker))
-    story.append(Paragraph("Bharat's Small Businesses Lose 30–40% of Daily Revenue to Missed Calls", slide_title))
-    story.append(Spacer(1, 12))
+    story.append(Paragraph("01 / THE CRISIS IN BHARAT'S LIVELIHOODS", slide_kicker))
+    story.append(Paragraph("63 Million Small Businesses are Bleeding Revenue on Missed Calls", slide_title))
+    story.append(Spacer(1, 10))
 
-    # 3 Stat Cards
-    stat_row = [
+    stats_data = [
         [
             Paragraph("63 Million", stat_num),
-            Paragraph("38% Calls Lost", stat_num),
-            Paragraph("0% English Prompts", stat_num)
+            Paragraph("35 - 40%", stat_num),
+            Paragraph("₹1.2 Lakh Cr", stat_num),
+            Paragraph("0 %", stat_num),
         ],
         [
-            Paragraph("Micro, Small & Medium Enterprises across Tier-1, 2, and 3 India driving 30% of GDP.", stat_label),
-            Paragraph("Customer calls ring out during site visits, clinic surgeries, or busy shop floor hours.", stat_label),
-            Paragraph("Traditional agent platforms (Bland, Vapi) demand complex English prompt engineering.", stat_label)
+            Paragraph("MSMEs in India representing 30% of GDP & 110M jobs", stat_label),
+            Paragraph("Inbound business calls missed during rush hours or after 7 PM", stat_label),
+            Paragraph("Estimated annual revenue leakage from uncaptured leads", stat_label),
+            Paragraph("Typing / dashboard friction acceptable to vernacular merchants", stat_label),
         ]
     ]
-    t_stats = Table(stat_row, colWidths=[240, 240, 240])
+    t_stats = Table(stats_data, colWidths=[180, 180, 180, 180])
     t_stats.setStyle(TableStyle([
-        ('BACKGROUND', (0,0), (-1,-1), colors.HexColor('#f5f3ff')),
-        ('BOX', (0,0), (-1,-1), 1, colors.HexColor('#ddd6fe')),
-        ('TOPPADDING', (0,0), (-1,-1), 10),
-        ('BOTTOMPADDING', (0,0), (-1,-1), 10),
-        ('ALIGN', (0,0), (-1,-1), 'CENTER'),
+        ('BACKGROUND', (0,0), (-1,-1), c_bg_card),
+        ('BOX', (0,0), (-1,-1), 1, c_border),
+        ('TOPPADDING', (0,0), (-1,-1), 6),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 6),
+        ('LEFTPADDING', (0,0), (-1,-1), 6),
+        ('RIGHTPADDING', (0,0), (-1,-1), 6),
     ]))
     story.append(t_stats)
-    story.append(Spacer(1, 15))
+    story.append(Spacer(1, 12))
 
-    problem_cards = [
+    prob_cards = [
         [
-            Paragraph("<b>The Prompt Engineering Chasm</b><br/><br/>"
-                      "Existing AI voice builders assume enterprise developers writing system prompts in English. "
-                      "A real estate broker in Indore or a dentist in Vijayawada cannot write regex, token guardrails, or state machines.", card_body),
-            Paragraph("<b>Lethal Hallucination & Discount Leaks</b><br/><br/>"
-                      "Generalist LLMs collapse under aggressive Indian bargaining. When a customer says 'bhaiya discount dedo', "
-                      "unbounded agents fold and promise unauthorized ₹15k deals on ₹22k properties.", card_body),
-            Paragraph("<b>Voice-First Reality of Bharat</b><br/><br/>"
-                      "Indian merchants run their entire trade over voice notes, phone calls, and WhatsApp. "
-                      "Typing dashboards fail. Any viable tool must be configured purely by speaking naturally.", card_body),
+            Paragraph("<b>The Receptionist Trap</b><br/><br/>"
+                      "• Hiring a dedicated receptionist costs ₹15,000–₹25,000/mo ($200-$300).<br/>"
+                      "• Unavailable after 7:00 PM, on weekends, or during lunch peak.<br/>"
+                      "• High churn and training fatigue for micro-entrepreneurs.<br/>"
+                      "• Unauthorized discounts offered when pressured by aggressive callers.", card_body),
+            Paragraph("<b>The SaaS Complexity Wall</b><br/><br/>"
+                      "• Traditional CRM solutions (Salesforce, Zoho, HubSpot) are English-first and form-heavy.<br/>"
+                      "• Small business owners in Indore, Madurai, or Surat do not type or navigate web portals.<br/>"
+                      "• Modern LLM voice bots require complex prompt engineering that non-tech owners cannot maintain.", card_body),
+            Paragraph("<b>The AI Hallucination Danger</b><br/><br/>"
+                      "• Generic LLM wrappers hallucinate: they concede 30% discounts when bargained with.<br/>"
+                      "• Confuse dates, promise non-existent inventory, or breach owner policies.<br/>"
+                      "• A single hallucinated discount erodes a small merchant's entire operating margin.", card_body),
         ]
     ]
-    t_probs = Table(problem_cards, colWidths=[240, 240, 240])
-    t_probs.setStyle(TableStyle([
-        ('BACKGROUND', (0,0), (-1,-1), c_bg_card),
-        ('BOX', (0,0), (-1,-1), 1, c_border),
-        ('TOPPADDING', (0,0), (-1,-1), 10),
-        ('BOTTOMPADDING', (0,0), (-1,-1), 10),
-        ('LEFTPADDING', (0,0), (-1,-1), 12),
-        ('RIGHTPADDING', (0,0), (-1,-1), 12),
-    ]))
-    story.append(t_probs)
-    story.append(PageBreak())
-
-    # =========================================================================
-    # SLIDE 3: TARGET USERS & PERSONAS
-    # =========================================================================
-    story.append(Paragraph("02 / TARGET USERS", slide_kicker))
-    story.append(Paragraph("High-Ticket Service MSMEs in Tier-2 and Tier-3 Bharat", slide_title))
-    story.append(Spacer(1, 14))
-
-    personas = [
-        [
-            Paragraph("<b>Rajesh Sharma • Real Estate Broker</b><br/>"
-                      "<i>Indore, Madhya Pradesh • Speaks Hinglish</i><br/><br/>"
-                      "• <b>Pain:</b> Misses 12 rental inquiries every Sunday while showing physical properties.<br/>"
-                      "• <b>Risk:</b> Agents discount rent or book bachelors in family-only apartments.<br/>"
-                      "• <b>Value:</b> AgentBharat qualifies budget, enforces ₹22k floor, books Sunday site visits.", card_body),
-            Paragraph("<b>Dr. Haritha Rao • Dental Specialist</b><br/>"
-                      "<i>Vijayawada, Andhra Pradesh • Speaks Telugu / English</i><br/><br/>"
-                      "• <b>Pain:</b> In surgery 6 hours/day; clinic receptionist mishandles emergency tooth pain calls.<br/>"
-                      "• <b>Risk:</b> Wrong clinic timing given, OPD fee haggling, missed root canal appointments.<br/>"
-                      "• <b>Value:</b> Voice agent collects symptoms, checks slot, sends instant WhatsApp confirmation.", card_body),
-            Paragraph("<b>Vikram Patel • Automobile Workshop</b><br/>"
-                      "<i>Ahmedabad, Gujarat • Speaks Gujarati / Hindi</i><br/><br/>"
-                      "• <b>Pain:</b> Loud garage floor prevents answering calls; customers go to authorized centers.<br/>"
-                      "• <b>Risk:</b> Quoting vague repair estimates before car inspection.<br/>"
-                      "• <b>Value:</b> Agent locks base inspection fee at ₹499 and logs car model for workshop pickup.", card_body)
-        ]
-    ]
-    t_personas = Table(personas, colWidths=[240, 240, 240])
-    t_personas.setStyle(TableStyle([
-        ('BACKGROUND', (0,0), (-1,-1), c_bg_card),
-        ('BOX', (0,0), (-1,-1), 1, c_border),
-        ('TOPPADDING', (0,0), (-1,-1), 12),
-        ('BOTTOMPADDING', (0,0), (-1,-1), 12),
-        ('LEFTPADDING', (0,0), (-1,-1), 12),
-        ('RIGHTPADDING', (0,0), (-1,-1), 12),
-    ]))
-    story.append(t_personas)
-    story.append(PageBreak())
-
-    # =========================================================================
-    # SLIDE 4: THE SOLUTION - 4-PILLAR VOICE AGENT FACTORY
-    # =========================================================================
-    story.append(Paragraph("03 / THE SOLUTION", slide_kicker))
-    story.append(Paragraph("AgentBharat: Zero-Prompting Voice Factory with Locked Guardrails", slide_title))
-    story.append(Spacer(1, 14))
-
-    pillars = [
-        [
-            Paragraph("<b>1. Spoken Onboarding</b><br/><br/>"
-                      "Merchant selects their native language (10 Indian languages). Sarvam AI speaks warm greeting. "
-                      "Merchant speaks business rules naturally using Wispr Flow code-switching.", card_body),
-            Paragraph("<b>2. 4-Pillar Universal Schema</b><br/><br/>"
-                      "Automatically structures unstructured speech into:<br/>"
-                      "• Business Identity & Offerings<br/>"
-                      "• Hard Non-Negotiable Price Floor<br/>"
-                      "• Negative Disqualifier Policies<br/>"
-                      "• Post-Call Fulfillment Action", card_body),
-            Paragraph("<b>3. Zero-Discount Engine</b><br/><br/>"
-                      "Deterministic system guardrails block price negotiation. "
-                      "Even when callers aggressively demand discounts, the agent stands firm with zero hallucination.", card_body),
-            Paragraph("<b>4. WhatsApp Lead Card & Debrief</b><br/><br/>"
-                      "Instantly sends a rich WhatsApp card with full lead qualification plus a 30-second audio debrief player "
-                      "for rapid 1-tap owner callback.", card_body),
-        ]
-    ]
-    t_pillars = Table(pillars, colWidths=[175, 185, 180, 180])
-    t_pillars.setStyle(TableStyle([
-        ('BACKGROUND', (0,0), (-1,-1), c_bg_card),
-        ('BOX', (0,0), (-1,-1), 1, c_border),
+    t_prob = Table(prob_cards, colWidths=[240, 240, 240])
+    t_prob.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,-1), colors.HexColor('#fff1f2')),
+        ('BOX', (0,0), (-1,-1), 1, colors.HexColor('#fecdd3')),
         ('TOPPADDING', (0,0), (-1,-1), 10),
         ('BOTTOMPADDING', (0,0), (-1,-1), 10),
         ('LEFTPADDING', (0,0), (-1,-1), 10),
         ('RIGHTPADDING', (0,0), (-1,-1), 10),
     ]))
-    story.append(t_pillars)
-    story.append(Spacer(1, 15))
-
-    # Architecture summary
-    arch_box = [
-        [
-            Paragraph("<b>End-to-End User Experience:</b> Merchant Speaks (Wispr Flow)  ➡️  Deterministic 4-Pillar Compilation  ➡️  In-Browser Test Call (Vani Orb)  ➡️  WhatsApp Lead Card & 30s Audio Secretary", card_body)
-        ]
-    ]
-    t_arch = Table(arch_box, colWidths=[720])
-    t_arch.setStyle(TableStyle([
-        ('BACKGROUND', (0,0), (-1,-1), colors.HexColor('#faf5ff')),
-        ('BOX', (0,0), (-1,-1), 1, colors.HexColor('#d8b4fe')),
-        ('TOPPADDING', (0,0), (-1,-1), 8),
-        ('BOTTOMPADDING', (0,0), (-1,-1), 8),
-        ('LEFTPADDING', (0,0), (-1,-1), 14),
-    ]))
-    story.append(t_arch)
+    story.append(t_prob)
     story.append(PageBreak())
 
     # =========================================================================
-    # SLIDE 5: DOWNSTREAM DEPENDENCIES & TECH STACK
+    # SLIDE 3: THE AGENTBHARAT SOLUTION & 5-PILLAR ARCHITECTURE
     # =========================================================================
-    story.append(Paragraph("04 / DEPENDENCIES & ARCHITECTURE", slide_kicker))
-    story.append(Paragraph("Production Pipeline & Downstream Technical Stack", slide_title))
+    story.append(Paragraph("02 / THE ARCHITECTURAL BREAKTHROUGH", slide_kicker))
+    story.append(Paragraph("Deterministic 5-Pillar Commerce Guardrails + Multilingual Voice", slide_title))
+    story.append(Spacer(1, 10))
+
+    story.append(Paragraph(
+        "AgentBharat eliminates both typing and hallucination by converting vernacular voice dictation "
+        "and PDF business brochures into a strict, validated schema with locked operational constraints:",
+        body_text
+    ))
+    story.append(Spacer(1, 8))
+
+    pillars_data = [
+        [
+            Paragraph("<b>Pillar 1: Offerings & Inventory</b><br/><br/>"
+                      "• Catalog of 2BHK/3BHK units, medical OPD slots, coaching batches, or repair packages.<br/>"
+                      "• Extracted directly from uploaded business PDF or spoken description.<br/>"
+                      "• Instant verification of availability before offering.", card_body),
+            Paragraph("<b>Pillar 2: Non-Negotiable Floor Price</b><br/><br/>"
+                      "• Hardcoded pricing floor (e.g. Min ₹22,000/mo; OPD ₹500).<br/>"
+                      "• AI is strictly blocked in code from accepting or proposing anything lower.<br/>"
+                      "• Zero discount leakage during aggressive customer bargaining.", card_body),
+            Paragraph("<b>Pillar 3: Qualification & Disqualifiers</b><br/><br/>"
+                      "• Binary qualification filters (e.g. 'Strictly Family Only', 'CBSE Class 10 Only').<br/>"
+                      "• Disqualifies mismatched inquiries politely, saving owner hours of wasted site visits.<br/>"
+                      "• Captures lead details regardless for secondary matching.", card_body),
+        ],
+        [
+            Paragraph("<b>Pillar 4: Hours & Fulfillment Slot</b><br/><br/>"
+                      "• Operating window: 10:00 AM – 7:00 PM.<br/>"
+                      "• Schedules confirmed walkthroughs, test drives, or clinic visits.<br/>"
+                      "• Dispatches real-time booking confirmation directly to caller's phone.", card_body),
+            Paragraph("<b>Pillar 5: WhatsApp Evening Audio Debrief</b><br/><br/>"
+                      "• Personal AI voice secretary compiles day's calls at 8:00 PM.<br/>"
+                      "• Sends audio voice note in owner's mother tongue summarizing revenue & visits.<br/>"
+                      "• Includes one-click WhatsApp action cards for confirmed appointments.", card_body),
+            Paragraph("<b>Zero-Prompt Engineering Factory</b><br/><br/>"
+                      "• The merchant never writes system prompts, temperature flags, or JSON schemas.<br/>"
+                      "• Built on Wispr Flow ASR + Groq Llama-3-70B compilation + Sarvam TTS.<br/>"
+                      "• Deployed in under 60 seconds with one tap.", card_body),
+        ]
+    ]
+    t_pillars = Table(pillars_data, colWidths=[240, 240, 240])
+    t_pillars.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,-1), c_bg_card),
+        ('BOX', (0,0), (-1,-1), 1, c_border),
+        ('INNERGRID', (0,0), (-1,-1), 0.5, c_border),
+        ('TOPPADDING', (0,0), (-1,-1), 8),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 8),
+        ('LEFTPADDING', (0,0), (-1,-1), 8),
+        ('RIGHTPADDING', (0,0), (-1,-1), 8),
+    ]))
+    story.append(t_pillars)
+    story.append(PageBreak())
+
+    # =========================================================================
+    # SLIDE 4: THE 5-STEP END-TO-END PRODUCT WORKFLOW
+    # =========================================================================
+    story.append(Paragraph("03 / PRODUCT EXPERIENCE", slide_kicker))
+    story.append(Paragraph("From Zero to Live Guardrailed Voice Agent in 60 Seconds", slide_title))
+    story.append(Spacer(1, 10))
+
+    steps_data = [
+        [
+            Paragraph("<b>Step 1: Language Gate & PDF Intake</b>", card_title),
+            Paragraph("<b>Step 2: Guardrail Setup & Compilation</b>", card_title),
+            Paragraph("<b>Step 3: Telephony Sandbox & Test Call</b>", card_title),
+            Paragraph("<b>Step 4: Launch & Outbound Contacts</b>", card_title),
+            Paragraph("<b>Step 5: WhatsApp Hub & Voice Secretary</b>", card_title),
+        ],
+        [
+            Paragraph("Select from 10 Indian mother tongues. Drag-and-drop property or business brochure. AI digests terms in Hindi/vernacular.", card_body),
+            Paragraph("Select business rule presets or speak rules. Click Deploy Agent: glowing compilation animation builds the agent.", card_body),
+            Paragraph("Adversarial haggling defense: customer demands ₹18k, agent firmly holds ₹22k floor, books Sunday 11 AM walkthrough.", card_body),
+            Paragraph("Sped-up contacts table: prioritize uncontacted leads and trigger automated outbound missed-call recovery campaigns.", card_body),
+            Paragraph("Instant WhatsApp verified lead card + personal voice secretary audio debrief in owner's native language.", card_body),
+        ],
+        [
+            Paragraph("<i>Verified in Demo (0:12 - 0:40)</i>", ParagraphStyle('It', parent=card_body, fontName='Helvetica-Oblique', textColor=c_primary)),
+            Paragraph("<i>Verified in Demo (0:40 - 1:06)</i>", ParagraphStyle('It', parent=card_body, fontName='Helvetica-Oblique', textColor=c_primary)),
+            Paragraph("<i>Verified in Demo (1:06 - 2:28)</i>", ParagraphStyle('It', parent=card_body, fontName='Helvetica-Oblique', textColor=c_primary)),
+            Paragraph("<i>Verified in Demo (2:28 - 2:36)</i>", ParagraphStyle('It', parent=card_body, fontName='Helvetica-Oblique', textColor=c_primary)),
+            Paragraph("<i>Verified in Demo (2:36 - 2:57)</i>", ParagraphStyle('It', parent=card_body, fontName='Helvetica-Oblique', textColor=c_primary)),
+        ]
+    ]
+    t_steps = Table(steps_data, colWidths=[144, 144, 144, 144, 144])
+    t_steps.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,0), c_card_highlight),
+        ('BACKGROUND', (0,1), (-1,-1), c_bg_card),
+        ('BOX', (0,0), (-1,-1), 1, c_border),
+        ('INNERGRID', (0,0), (-1,-1), 0.5, c_border),
+        ('TOPPADDING', (0,0), (-1,-1), 7),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 7),
+        ('LEFTPADDING', (0,0), (-1,-1), 6),
+        ('RIGHTPADDING', (0,0), (-1,-1), 6),
+    ]))
+    story.append(t_steps)
     story.append(Spacer(1, 14))
 
-    deps = [
+    callout_data = [
         [
-            Paragraph("<b>Component</b>", card_title),
-            Paragraph("<b>Technology Provider</b>", card_title),
-            Paragraph("<b>Purpose in AgentBharat</b>", card_title),
-            Paragraph("<b>Zero-Key Resilient Fallback</b>", card_title),
+            Paragraph("<b>Live Evaluation Link:</b> Judges and evaluators can interact with the live deployed application at "
+                      "<b><font color='#4f46e5'>https://agent-bharath-five.vercel.app</font></b>. "
+                      "The app runs in zero-key evaluation mode using free Web Speech Synthesis and Sarvam AI voice bridges—no API credentials required to test!", card_body)
+        ]
+    ]
+    t_callout = Table(callout_data, colWidths=[720])
+    t_callout.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,-1), colors.HexColor('#ecfdf5')),
+        ('BOX', (0,0), (-1,-1), 1, colors.HexColor('#6ee7b7')),
+        ('TOPPADDING', (0,0), (-1,-1), 8),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 8),
+        ('LEFTPADDING', (0,0), (-1,-1), 12),
+        ('RIGHTPADDING', (0,0), (-1,-1), 12),
+    ]))
+    story.append(t_callout)
+    story.append(PageBreak())
+
+    # =========================================================================
+    # SLIDE 5: PRODUCTION ROADMAP & FUTURE SCALING
+    # =========================================================================
+    story.append(Paragraph("04 / ENGINEERING ROADMAP TO PRODUCTION", slide_kicker))
+    story.append(Paragraph("From Hackathon Prototype to National Telco-Grade Infrastructure", slide_title))
+    story.append(Spacer(1, 10))
+
+    roadmap_data = [
+        [
+            Paragraph("<b>Phase 1: Telco SIP Trunking (Q1-Q2 2026)</b><br/><br/>"
+                      "• Direct Indian SIP Trunking with <b>Exotel</b>, <b>Tata Tele</b>, and <b>Airtel IQ</b>.<br/>"
+                      "• 1-click provisioning of local 10-digit Indian virtual numbers (+91-98xxx).<br/>"
+                      "• Automated GSM Call-Forwarding when the merchant's personal phone is busy/unanswered.", card_body),
+            Paragraph("<b>Phase 2: Offline PSTN Bridge (Q3 2026)</b><br/><br/>"
+                      "• Low-bandwidth GSM voice bridge for Tier-3/4 towns with spotty 4G data.<br/>"
+                      "• Business owners can update catalog rules simply by leaving a WhatsApp voice note.<br/>"
+                      "• True zero-tech adoption: operates even without a smartphone or computer.", card_body),
         ],
         [
-            Paragraph("Creator Speech Dictation", card_body),
-            Paragraph("<b>Wispr Flow SDK</b>", card_body),
-            Paragraph("Code-switching multilingual dictation for creator business onboarding.", card_body),
-            Paragraph("In-browser Web Speech API fallback", card_body),
+            Paragraph("<b>Phase 3: Sub-300ms WebRTC Engine (Q4 2026)</b><br/><br/>"
+                      "• Indian Edge Inference: deploy voice clusters in Mumbai & Chennai.<br/>"
+                      "• Full-duplex natural interruption handling (caller speaks $\rightarrow$ agent stops speaking instantly).<br/>"
+                      "• Dynamic acoustic echo cancellation and Indian street noise suppression.", card_body),
+            Paragraph("<b>Phase 4: Bharat UPI Voice Pay (2027)</b><br/><br/>"
+                      "• Conversational token collection: generates instant dynamic UPI QR links over WhatsApp during call.<br/>"
+                      "• E.g., 'To hold your flat visit, pay ₹1,000 token on the WhatsApp link sent now.'<br/>"
+                      "• Complete payment webhook loop updating lead card to 'Token Confirmed'.", card_body),
+        ]
+    ]
+    t_road = Table(roadmap_data, colWidths=[360, 360])
+    t_road.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,-1), c_bg_card),
+        ('BOX', (0,0), (-1,-1), 1, c_border),
+        ('INNERGRID', (0,0), (-1,-1), 0.5, c_border),
+        ('TOPPADDING', (0,0), (-1,-1), 8),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 8),
+        ('LEFTPADDING', (0,0), (-1,-1), 10),
+        ('RIGHTPADDING', (0,0), (-1,-1), 10),
+    ]))
+    story.append(t_road)
+    story.append(Spacer(1, 10))
+
+    security_data = [
+        [
+            Paragraph("<b>Enterprise Governance & DPDP Act 2023 Compliance:</b> Complete end-to-end encryption for call audio, "
+                      "automatic PII masking on transcripts (Aadhaar/PAN/Phone redaction), and strict tenant-isolated vector databases.", card_body)
+        ]
+    ]
+    t_sec = Table(security_data, colWidths=[720])
+    t_sec.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,-1), colors.HexColor('#f1f5f9')),
+        ('BOX', (0,0), (-1,-1), 1, c_border),
+        ('TOPPADDING', (0,0), (-1,-1), 6),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 6),
+        ('LEFTPADDING', (0,0), (-1,-1), 10),
+        ('RIGHTPADDING', (0,0), (-1,-1), 10),
+    ]))
+    story.append(t_sec)
+    story.append(PageBreak())
+
+    # =========================================================================
+    # SLIDE 6: BUSINESS MODEL, UNIT ECONOMICS & TAM
+    # =========================================================================
+    story.append(Paragraph("05 / BUSINESS MODEL & UNIT ECONOMICS", slide_kicker))
+    story.append(Paragraph("High Gross Margin Freemium Engine Tailored for Bharat", slide_title))
+    story.append(Spacer(1, 10))
+
+    biz_cards = [
+        [
+            Paragraph("<b>Free Tier (Zero Friction)</b><br/><br/>"
+                      "• <b>50 Calls / Month Free Forever</b>.<br/>"
+                      "• Perfect for micro-merchants, local clinics, and solo brokers.<br/>"
+                      "• Every call includes WhatsApp confirmation: 'Powered by AgentBharat'.<br/>"
+                      "• Drives viral peer referral across local trader associations.", card_body),
+            Paragraph("<b>Pro Tier (₹799 / month)</b><br/><br/>"
+                      "• <b>500 Calls / Month Included</b>.<br/>"
+                      "• Custom caller greeting with business brand name.<br/>"
+                      "• Dedicated Indian virtual number (+91).<br/>"
+                      "• Automated evening WhatsApp Voice Secretary debrief.<br/>"
+                      "• Outbound missed-call recovery engine.", card_body),
+            Paragraph("<b>Business Tier (₹1,999 / month)</b><br/><br/>"
+                      "• <b>2,000 Calls / Month + Multi-Agent</b>.<br/>"
+                      "• Multi-location routing (e.g. 3 clinic branches).<br/>"
+                      "• WhatsApp Voice-Back Bar interactive updates.<br/>"
+                      "• API access to Google Sheets & Tally CRM.<br/>"
+                      "• Priority Indian telco routing.", card_body),
+        ]
+    ]
+    t_biz = Table(biz_cards, colWidths=[240, 240, 240])
+    t_biz.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,-1), c_bg_card),
+        ('BOX', (0,0), (-1,-1), 1, c_border),
+        ('INNERGRID', (0,0), (-1,-1), 0.5, c_border),
+        ('TOPPADDING', (0,0), (-1,-1), 10),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 10),
+        ('LEFTPADDING', (0,0), (-1,-1), 10),
+        ('RIGHTPADDING', (0,0), (-1,-1), 10),
+    ]))
+    story.append(t_biz)
+    story.append(Spacer(1, 12))
+
+    econ_data = [
+        [
+            Paragraph("<b>Cost per Call Minute (Groq + Sarvam):</b> ₹0.48", card_body),
+            Paragraph("<b>Revenue per Call Minute (Pro Plan):</b> ₹2.00", card_body),
+            Paragraph("<b>Gross Profit Margin:</b> <font color='#059669'><b>76%</b></font>", card_body),
+            Paragraph("<b>Payback Period:</b> < 30 Days", card_body),
+        ]
+    ]
+    t_econ = Table(econ_data, colWidths=[180, 180, 180, 180])
+    t_econ.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,-1), colors.HexColor('#ecfdf5')),
+        ('BOX', (0,0), (-1,-1), 1, colors.HexColor('#6ee7b7')),
+        ('TOPPADDING', (0,0), (-1,-1), 8),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 8),
+        ('LEFTPADDING', (0,0), (-1,-1), 8),
+        ('RIGHTPADDING', (0,0), (-1,-1), 8),
+    ]))
+    story.append(t_econ)
+    story.append(PageBreak())
+
+    # =========================================================================
+    # SLIDE 7: COMPETITIVE MOAT & WHY WE WIN
+    # =========================================================================
+    story.append(Paragraph("06 / COMPETITIVE ADVANTAGE", slide_kicker))
+    story.append(Paragraph("Why Global Voice AI Cannot Win in India Without AgentBharat", slide_title))
+    story.append(Spacer(1, 10))
+
+    comp_table = [
+        [
+            Paragraph("<b>Dimension</b>", card_title),
+            Paragraph("<b>Global Solutions (Bland, Vapi, Retell)</b>", card_title),
+            Paragraph("<b>AgentBharat (Built for Bharat)</b>", card_title),
         ],
         [
-            Paragraph("Regional Voice Synthesis", card_body),
-            Paragraph("<b>Sarvam AI (Bulbul v2)</b>", card_body),
-            Paragraph("Authentic Indian-accented speech across 10 Indian languages.", card_body),
-            Paragraph("Web Audio SpeechSynthesis fallback", card_body),
+            Paragraph("<b>Cost & Currency</b>", card_body),
+            Paragraph("$0.12 - $0.25 per minute (~₹10 - ₹20/min). Far too expensive for Indian small businesses.", card_body),
+            Paragraph("<b>₹0.48/minute cost base</b>. Priced in INR for MSME affordability at ₹799/month.", card_body),
         ],
         [
-            Paragraph("Real-Time STT Pipeline", card_body),
-            Paragraph("<b>Deepgram Nova-2</b>", card_body),
-            Paragraph("Ultra-low latency STT for caller audio streaming.", card_body),
-            Paragraph("Pre-compiled interactive scenario harness", card_body),
+            Paragraph("<b>Vernacular & Dialects</b>", card_body),
+            Paragraph("English-first; fails miserably on code-mixed Hinglish, Tamil, Telugu, and Indian regional accents.", card_body),
+            Paragraph("<b>Native 10 Indian languages</b> with Sarvam AI regional acoustic models & Whisper code-mixing.", card_body),
         ],
         [
-            Paragraph("Conversational LLM Engine", card_body),
-            Paragraph("<b>Groq (Llama-3-70B-Versatile)</b>", card_body),
-            Paragraph("Sub-400ms inference with strict 4-pillar guardrails.", card_body),
-            Paragraph("Deterministic local guardrail rules engine", card_body),
+            Paragraph("<b>Setup Barrier</b>", card_body),
+            Paragraph("Requires writing system prompts, webhook APIs, JSON schemas, and technical dashboards.", card_body),
+            Paragraph("<b>Zero typing, zero code</b>: merchant speaks their rules or uploads PDF brochure.", card_body),
         ],
         [
-            Paragraph("Carrier Telephony (Roadmap)", card_body),
-            Paragraph("<b>Exotel / Twilio SIP Trunk</b>", card_body),
-            Paragraph("Inbound 10-digit virtual phone numbers and call forwarding.", card_body),
-            Paragraph("In-browser WebRTC call sandbox", card_body),
+            Paragraph("<b>Hallucination Guardrails</b>", card_body),
+            Paragraph("Probabilistic LLM system prompts; easily tricked into conceding discounts by haggling callers.", card_body),
+            Paragraph("<b>Hardcoded 5-Pillar Guardrails</b>: strict mathematical price floors enforced in code.", card_body),
         ],
         [
-            Paragraph("Fulfillment Dispatch", card_body),
-            Paragraph("<b>WhatsApp Business API</b>", card_body),
-            Paragraph("Lead qualification cards and 30s voice debrief dispatch.", card_body),
-            Paragraph("Interactive simulated WhatsApp dashboard", card_body),
+            Paragraph("<b>Merchant Workflow</b>", card_body),
+            Paragraph("Web dashboard login required; ignored by non-technical Indian merchants.", card_body),
+            Paragraph("<b>WhatsApp-Native Hub</b>: 8 PM audio voice secretary debrief + 1-click lead cards.", card_body),
         ],
     ]
-    t_deps = Table(deps, colWidths=[150, 160, 220, 190])
-    t_deps.setStyle(TableStyle([
-        ('BACKGROUND', (0,0), (-1,0), colors.HexColor('#ede9fe')),
+    t_comp = Table(comp_table, colWidths=[150, 280, 290])
+    t_comp.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,0), c_card_highlight),
         ('BOX', (0,0), (-1,-1), 1, c_border),
         ('INNERGRID', (0,0), (-1,-1), 0.5, c_border),
         ('TOPPADDING', (0,0), (-1,-1), 6),
@@ -408,106 +527,79 @@ def build_pdf(filename):
         ('LEFTPADDING', (0,0), (-1,-1), 8),
         ('RIGHTPADDING', (0,0), (-1,-1), 8),
     ]))
-    story.append(t_deps)
+    story.append(t_comp)
     story.append(PageBreak())
 
     # =========================================================================
-    # SLIDE 6: GO-TO-MARKET & LAUNCH PLAN
+    # SLIDE 8: HACKATHON EVALUATION SUMMARY & REPO LINKS
     # =========================================================================
-    story.append(Paragraph("05 / LAUNCH PLAN & GO-TO-MARKET", slide_kicker))
-    story.append(Paragraph("A Viral WhatsApp-Driven Distribution Engine for Bharat", slide_title))
-    story.append(Spacer(1, 14))
-
-    gtm_cards = [
-        [
-            Paragraph("<b>Phase 1: Pilot in High-Value Verticals</b><br/><br/>"
-                      "• Launch with 50 real estate brokers in Indore & 30 dental clinics in Hyderabad/Vijayawada.<br/>"
-                      "• Zero upfront hardware: activate via WhatsApp voice note in 2 minutes.<br/>"
-                      "• Target: 95% qualification accuracy and 0% discount leakage.", card_body),
-            Paragraph("<b>Phase 2: Viral WhatsApp Referral Loop</b><br/><br/>"
-                      "• When an agent resolves a call, the caller receives a WhatsApp card: 'Powered by AgentBharat'.<br/>"
-                      "• Merchants invite peer business owners with 1 tap: 'Get your own AI phone secretary'.<br/>"
-                      "• Organic viral coefficient K > 0.8 among local trade associations.", card_body),
-            Paragraph("<b>Phase 3: Unit Economics & Freemium</b><br/><br/>"
-                      "• <b>Free Tier:</b> 50 calls/month included forever for micro-merchants.<br/>"
-                      "• <b>Pro Tier:</b> ₹999/month for unlimited calls, custom business hours, and WhatsApp CRM sync.<br/>"
-                      "• Blended gross margin > 72% at scale on Groq + Sarvam API pricing.", card_body),
-        ]
-    ]
-    t_gtm = Table(gtm_cards, colWidths=[240, 240, 240])
-    t_gtm.setStyle(TableStyle([
-        ('BACKGROUND', (0,0), (-1,-1), c_bg_card),
-        ('BOX', (0,0), (-1,-1), 1, c_border),
-        ('TOPPADDING', (0,0), (-1,-1), 12),
-        ('BOTTOMPADDING', (0,0), (-1,-1), 12),
-        ('LEFTPADDING', (0,0), (-1,-1), 12),
-        ('RIGHTPADDING', (0,0), (-1,-1), 12),
-    ]))
-    story.append(t_gtm)
-    story.append(PageBreak())
-
-    # =========================================================================
-    # SLIDE 7: HACKATHON EVALUATION SUMMARY & REPO
-    # =========================================================================
-    story.append(Paragraph("06 / EVALUATION CRITERIA & CONCLUSION", slide_kicker))
-    story.append(Paragraph("Built for Bharat • Ready for Evaluation", slide_title))
-    story.append(Spacer(1, 14))
+    story.append(Paragraph("07 / HACKATHON EVALUATION CRITERIA & CONCLUSION", slide_kicker))
+    story.append(Paragraph("Built for Bharat • Rigorously Verified • Finale Ready", slide_title))
+    story.append(Spacer(1, 10))
 
     eval_items = [
         [
             Paragraph("<b>Evaluation Criterion</b>", card_title),
             Paragraph("<b>How AgentBharat Delivers</b>", card_title),
-            Paragraph("<b>Verification in Demo / Code</b>", card_title),
+            Paragraph("<b>Verification in Demo Video & Live App</b>", card_title),
         ],
         [
             Paragraph("Voice-First for India", card_body),
-            Paragraph("Full natural speech creation in 10 Indian mother tongues. No typing or English required.", card_body),
-            Paragraph("Step 1 Language Gate & Sarvam conversational onboarding.", card_body),
+            Paragraph("Full voice creation in 10 Indian mother tongues. No typing, English, or technical skills required.", card_body),
+            Paragraph("Step 1 Language Gate + Wispr Flow dictation + Sarvam audio synthesis.", card_body),
         ],
         [
             Paragraph("Real Problem in Theme", card_body),
-            Paragraph("Recovers lost revenue for 63M MSMEs suffering 30-40% call dropoff without staff overhead.", card_body),
-            Paragraph("WhatsApp Lead Card with 30s Audio Secretary debrief.", card_body),
+            Paragraph("Recovers lost revenue for 63M MSMEs losing 40% of calls without receptionist overhead.", card_body),
+            Paragraph("Step 5 WhatsApp Lead Cards + 8:00 PM Voice Secretary debrief.", card_body),
         ],
         [
             Paragraph("Zero-Key Execution", card_body),
-            Paragraph("Clean containerization runs out of the box with docker compose up without API keys.", card_body),
-            Paragraph("docker-compose.yml + intelligent deterministic fallback.", card_body),
+            Paragraph("Runs out of the box with docker compose up with zero API keys required.", card_body),
+            Paragraph("Live on Vercel (agent-bharath-five.vercel.app) + local docker compose.", card_body),
         ],
         [
             Paragraph("Anti-Hallucination Guardrails", card_body),
-            Paragraph("Deterministic 4-pillar schema locks prices and prevents unauthorized haggling concession.", card_body),
-            Paragraph("Live Judge Adversarial Stress-Test buttons in sandbox.", card_body),
+            Paragraph("Deterministic 5-pillar schema locks floor prices and prevents unauthorized haggling concessions.", card_body),
+            Paragraph("Adversarial test call in Step 3 where agent strictly defends ₹22,000 floor.", card_body),
+        ],
+        [
+            Paragraph("Production Completeness", card_body),
+            Paragraph("Includes all 5 steps: PDF intake, guardrails, telephony, outbound contacts, and WhatsApp debrief.", card_body),
+            Paragraph("Complete 2m 57s demo video with zero audio overlap and human voice cues.", card_body),
         ],
     ]
-    t_eval = Table(eval_items, colWidths=[180, 280, 260])
+    t_eval = Table(eval_items, colWidths=[160, 290, 270])
     t_eval.setStyle(TableStyle([
-        ('BACKGROUND', (0,0), (-1,0), colors.HexColor('#ede9fe')),
+        ('BACKGROUND', (0,0), (-1,0), c_card_highlight),
         ('BOX', (0,0), (-1,-1), 1, c_border),
         ('INNERGRID', (0,0), (-1,-1), 0.5, c_border),
-        ('TOPPADDING', (0,0), (-1,-1), 8),
-        ('BOTTOMPADDING', (0,0), (-1,-1), 8),
-        ('LEFTPADDING', (0,0), (-1,-1), 10),
-        ('RIGHTPADDING', (0,0), (-1,-1), 10),
+        ('TOPPADDING', (0,0), (-1,-1), 5),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 5),
+        ('LEFTPADDING', (0,0), (-1,-1), 8),
+        ('RIGHTPADDING', (0,0), (-1,-1), 8),
     ]))
     story.append(t_eval)
-    story.append(Spacer(1, 25))
+    story.append(Spacer(1, 14))
 
-    footer_cta = [
+    links_card = [
         [
-            Paragraph("<b>GitHub Repository:</b> https://github.com/snehithkumar18/agent-bharath &nbsp;&nbsp;|&nbsp;&nbsp; <b>Team:</b> AGENT BHARATH", ParagraphStyle(
-                'FooterCTA', fontName='Helvetica-Bold', fontSize=10, textColor=colors.HexColor('#4338ca'), alignment=1
+            Paragraph("<b>🚀 Live Application:</b> https://agent-bharath-five.vercel.app &nbsp;&nbsp;|&nbsp;&nbsp; "
+                      "<b>📁 GitHub Repository:</b> https://github.com/snehithkumar18/agent-bharath<br/>"
+                      "<b>🎬 Final Demo Video:</b> C:\\Users\\NEHITH\\Videos\\AgentBharat_Demo_Final.mp4 (2m 57s) &nbsp;&nbsp;|&nbsp;&nbsp; "
+                      "<b>Team:</b> AGENT BHARATH", ParagraphStyle(
+                'FooterLinks', fontName='Helvetica-Bold', fontSize=8.5, leading=12, textColor=colors.HexColor('#1e1b4b'), alignment=1
             ))
         ]
     ]
-    t_cta = Table(footer_cta, colWidths=[720])
-    t_cta.setStyle(TableStyle([
+    t_links = Table(links_card, colWidths=[720])
+    t_links.setStyle(TableStyle([
         ('BACKGROUND', (0,0), (-1,-1), colors.HexColor('#e0e7ff')),
-        ('BOX', (0,0), (-1,-1), 1, colors.HexColor('#a5b4fc')),
-        ('TOPPADDING', (0,0), (-1,-1), 10),
-        ('BOTTOMPADDING', (0,0), (-1,-1), 10),
+        ('BOX', (0,0), (-1,-1), 1, colors.HexColor('#818cf8')),
+        ('TOPPADDING', (0,0), (-1,-1), 8),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 8),
     ]))
-    story.append(t_cta)
+    story.append(t_links)
 
     doc.build(story, canvasmaker=NumberedCanvas)
 
