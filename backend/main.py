@@ -277,6 +277,7 @@ class TestCallRequest(BaseModel):
     history: Optional[List[ConversationMessage]] = []
     enable_tts: bool = True
     tts_provider: str = "free"
+    owner_whatsapp: Optional[str] = None
 
 class GreetingRequest(BaseModel):
     language_code: str = "hi-IN"
@@ -607,6 +608,18 @@ def test_call(req: TestCallRequest):
         agent.setdefault("booked_slots", []).append(booked_slot)
         raw_reply = re.sub(r'BOOKED_SLOT:.*', '', raw_reply).strip()
 
+    whatsapp_dispatch = None
+    target_wa = (req.owner_whatsapp or agent.get("owner_whatsapp") or "").strip()
+    if booked_slot and target_wa:
+        wa_msg = (
+            f"🤖 *AgentBharath — Instant Owner Alert*\n"
+            f"Business: *{agent.get('business_name', 'Your Business')}*\n"
+            f"✅ Slot Confirmed: {booked_slot['customer_name']} — {booked_slot['preferred_time']}\n"
+            f"💰 Floor Price Held: ₹{int(agent.get('floor_price', 0)):,}\n"
+            f"🆔 Booking ID: {booked_slot['booking_id']}"
+        )
+        whatsapp_dispatch = _send_whatsapp_alert(target_wa, wa_msg)
+
     provider = _resolve_provider(req.enable_tts, req.tts_provider)
     audio = tts_speak(raw_reply, agent["language_code"], provider=provider)
 
@@ -628,6 +641,7 @@ def test_call(req: TestCallRequest):
         "lead_status": lead_status,
         "booked_slot": booked_slot,
         "booked_slots": agent.get("booked_slots", []),
+        "whatsapp_dispatch": whatsapp_dispatch,
     }
 
 
@@ -961,3 +975,82 @@ def get_softphone_info():
 @app.get("/api/agents")
 def list_agents():
     return list(compiled_agents.values())
+
+
+def _normalize_whatsapp_number(phone: str) -> str:
+    digits = re.sub(r"\D", "", phone or "")
+    if len(digits) == 10:
+        return f"91{digits}"
+    return digits
+
+
+def _send_whatsapp_alert(to_phone: str, message: str, callmebot_apikey: str = "") -> Dict[str, Any]:
+    """Send an automated WhatsApp message branded as AgentBharath via CallMeBot or Twilio WhatsApp Sandbox."""
+    digits = _normalize_whatsapp_number(to_phone)
+    if not digits:
+        return {"status": "error", "detail": "Invalid WhatsApp phone number."}
+
+    cb_key = (callmebot_apikey or os.getenv("CALLMEBOT_API_KEY", "")).strip()
+    if cb_key:
+        try:
+            r = requests.get(
+                "https://api.callmebot.com/whatsapp.php",
+                params={"phone": f"+{digits}", "text": message, "apikey": cb_key},
+                timeout=12,
+            )
+            if r.status_code == 200:
+                return {"status": "sent", "provider": "callmebot", "to": f"+{digits}"}
+            return {"status": "error", "provider": "callmebot", "detail": r.text[:200]}
+        except Exception as e:
+            return {"status": "error", "provider": "callmebot", "detail": str(e)}
+
+    twilio_sid = os.getenv("TWILIO_ACCOUNT_SID", "").strip()
+    twilio_token = os.getenv("TWILIO_AUTH_TOKEN", "").strip()
+    twilio_wa_from = os.getenv("TWILIO_WHATSAPP_FROM", "whatsapp:+14155238886").strip()
+    if twilio_sid and twilio_token:
+        try:
+            r = requests.post(
+                f"https://api.twilio.com/2010-04-01/Accounts/{twilio_sid}/Messages.json",
+                auth=(twilio_sid, twilio_token),
+                data={
+                    "From": twilio_wa_from,
+                    "To": f"whatsapp:+{digits}",
+                    "Body": message,
+                },
+                timeout=12,
+            )
+            data = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
+            if r.status_code in (200, 201):
+                return {
+                    "status": "sent",
+                    "provider": "twilio_whatsapp",
+                    "sid": data.get("sid"),
+                    "to": f"+{digits}",
+                }
+            return {
+                "status": "error",
+                "provider": "twilio_whatsapp",
+                "detail": data.get("message", r.text[:200]),
+            }
+        except Exception as e:
+            return {"status": "error", "provider": "twilio_whatsapp", "detail": str(e)}
+
+    return {
+        "status": "not_configured",
+        "detail": "No Twilio or CallMeBot credentials configured.",
+    }
+
+
+class WhatsAppSendRequest(BaseModel):
+    agent_id: Optional[str] = None
+    phone: str
+    message: str
+    callmebot_apikey: Optional[str] = None
+
+
+@app.post("/api/whatsapp/send")
+def send_whatsapp_message(req: WhatsAppSendRequest):
+    """Automatically dispatch an AgentBharath-branded WhatsApp message to the owner."""
+    if req.agent_id and req.agent_id in compiled_agents:
+        compiled_agents[req.agent_id]["owner_whatsapp"] = req.phone
+    return _send_whatsapp_alert(req.phone, req.message, req.callmebot_apikey or "")

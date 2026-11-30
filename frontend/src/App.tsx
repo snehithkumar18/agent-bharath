@@ -186,6 +186,13 @@ export default function App() {
   const [isPlayingDebrief, setIsPlayingDebrief] = useState(false);
   const [whatsappPhone, setWhatsappPhone] = useState('');
   const [whatsappCopied, setWhatsappCopied] = useState(false);
+  const [isSendingWhatsApp, setIsSendingWhatsApp] = useState(false);
+  const [whatsappDispatchResult, setWhatsappDispatchResult] = useState<{
+    status: string;
+    provider?: string;
+    detail?: string;
+    to?: string;
+  } | null>(null);
   const [playingRecId, setPlayingRecId] = useState<string | null>(null);
   const [agentsList, setAgentsList] = useState<CompiledAgent[]>([]);
 
@@ -842,6 +849,7 @@ export default function App() {
           history: prevHistory,
           enable_tts: sarvamEnabled,
           tts_provider: ttsProvider,
+          owner_whatsapp: whatsappPhone.trim() || undefined,
         }),
       });
       if (res.ok) {
@@ -852,6 +860,9 @@ export default function App() {
         setLastGuardrailStatus(data.lead_status);
         if (data.booked_slots) {
           setBookedSlots(data.booked_slots);
+        }
+        if (data.whatsapp_dispatch) {
+          setWhatsappDispatchResult(data.whatsapp_dispatch);
         }
         setIsCallThinking(false);
         playAudioPayload(data.audio, data.agent_response, compiledAgent.language_code, () => {
@@ -2137,6 +2148,7 @@ export default function App() {
               {(() => {
                 const latestSlot = bookedSlots.length > 0 ? bookedSlots[bookedSlots.length - 1] : null;
                 const waText = [
+                  `🤖 *AgentBharath — Instant Owner Alert*`,
                   `🔔 *New Qualified Lead — ${compiledAgent.business_name}*`,
                   `• Category: ${compiledAgent.category}`,
                   `• Locked Floor Price: ₹${Number(compiledAgent.floor_price).toLocaleString()}`,
@@ -2152,35 +2164,82 @@ export default function App() {
                   ? `https://wa.me/${waNumber}?text=${encodeURIComponent(waText)}`
                   : `https://wa.me/?text=${encodeURIComponent(waText)}`;
 
+                const handleAutoSendWhatsApp = async () => {
+                  if (!whatsappPhone.trim() || isSendingWhatsApp) return;
+                  setIsSendingWhatsApp(true);
+                  setWhatsappDispatchResult(null);
+                  try {
+                    const res = await fetch(`${API_BASE}/api/whatsapp/send`, {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        agent_id: compiledAgent.agent_id,
+                        phone: whatsappPhone.trim(),
+                        message: waText,
+                      }),
+                    });
+                    const data = await res.json();
+                    setWhatsappDispatchResult(data);
+                  } catch {
+                    setWhatsappDispatchResult({ status: 'error', detail: 'Could not reach backend.' });
+                  }
+                  setIsSendingWhatsApp(false);
+                };
+
                 return (
-                  <div className="flex flex-col sm:flex-row gap-2 pt-1">
-                    <input
-                      type="tel"
-                      value={whatsappPhone}
-                      onChange={(e) => setWhatsappPhone(e.target.value)}
-                      placeholder="Owner/Customer WhatsApp no. (optional, e.g. 9876543210)"
-                      className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-emerald-500"
-                    />
-                    <a
-                      href={waUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md whitespace-nowrap"
-                    >
-                      <MessageSquare className="w-3.5 h-3.5" />
-                      <span>Send on WhatsApp (Free)</span>
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard.writeText(waText);
-                        setWhatsappCopied(true);
-                        setTimeout(() => setWhatsappCopied(false), 2000);
-                      }}
-                      className="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs whitespace-nowrap"
-                    >
-                      {whatsappCopied ? 'Copied!' : 'Copy'}
-                    </button>
+                  <div className="flex flex-col gap-2.5 pt-1">
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="tel"
+                        value={whatsappPhone}
+                        onChange={(e) => setWhatsappPhone(e.target.value)}
+                        placeholder="Owner WhatsApp no. (e.g. 9876543210)"
+                        className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-emerald-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAutoSendWhatsApp}
+                        disabled={!whatsappPhone.trim() || isSendingWhatsApp}
+                        className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md whitespace-nowrap"
+                      >
+                        {isSendingWhatsApp ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                        <span>Auto-Send from AgentBharath</span>
+                      </button>
+                      <a
+                        href={waUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3.5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5" />
+                        <span>Open WhatsApp</span>
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(waText);
+                          setWhatsappCopied(true);
+                          setTimeout(() => setWhatsappCopied(false), 2000);
+                        }}
+                        className="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs whitespace-nowrap"
+                      >
+                        {whatsappCopied ? 'Copied!' : 'Copy'}
+                      </button>
+                    </div>
+
+                    {whatsappDispatchResult && (
+                      <div
+                        className={`text-[11px] px-3 py-2 rounded-xl border font-medium ${
+                          whatsappDispatchResult.status === 'sent'
+                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                            : 'bg-amber-50 text-amber-800 border-amber-200'
+                        }`}
+                      >
+                        {whatsappDispatchResult.status === 'sent'
+                          ? `✅ Sent automatically from AgentBharath (${whatsappDispatchResult.provider}) to ${whatsappDispatchResult.to}`
+                          : `⚠️ ${whatsappDispatchResult.detail || 'Not delivered yet.'} (Tip: On Twilio Sandbox, send your sandbox join code to +1 415 523 8886 from that WhatsApp number once.)`}
+                      </div>
+                    )}
                   </div>
                 );
               })()}
