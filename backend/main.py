@@ -29,6 +29,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+@app.get("/api/health")
+def health_check():
+    return {"status": "ok", "service": "agentbharath-api"}
+
 # In-memory agent, user, and Twilio audio/call stores
 compiled_agents: Dict[str, Dict[str, Any]] = {}
 twilio_audio_clips: Dict[str, tuple] = {}
