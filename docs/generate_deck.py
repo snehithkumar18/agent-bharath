@@ -346,8 +346,8 @@ def build_pdf(filename):
     callout_data = [
         [
             Paragraph("<b>Live Evaluation Link:</b> Evaluators can try the prototype directly at "
-                      "<b><font color='#4f46e5'>https://agent-bharath-five.vercel.app</font></b>. "
-                      "Runs in zero-key evaluation mode using free Web Speech Synthesis and Sarvam AI voice bridges—no API keys required to test!", card_body)
+                      "<b><font color='#4f46e5'>https://agent-bharath-five.vercel.app</font></b>.<br/>"
+                      "<i>* Note on Voices: In the official demo video (https://youtu.be/rXz9owK8M8M), we demonstrate the full production tier using real Sarvam AI regional voices. For live evaluation on Vercel and local testing, the platform runs in 100% Free Voice mode ($0 Edge-TTS & browser speech synthesis) so evaluators can test all 5 steps with zero API keys and zero cost!</i>", card_body)
         ]
     ]
     t_callout = Table(callout_data, colWidths=[720])
@@ -603,7 +603,7 @@ def build_pdf(filename):
         [
             Paragraph("<b>🚀 Live Application:</b> https://agent-bharath-five.vercel.app &nbsp;&nbsp;|&nbsp;&nbsp; "
                       "<b>📁 GitHub Repository:</b> https://github.com/snehithkumar18/agent-bharath<br/>"
-                      "<b>🎬 Final Demo Video:</b> C:\\Users\\NEHITH\\Videos\\AgentBharat_Demo_Final.mp4 (2m 57s) &nbsp;&nbsp;|&nbsp;&nbsp; "
+                      "<b>🎬 Official Demo Video:</b> https://youtu.be/rXz9owK8M8M (2m 57s) &nbsp;&nbsp;|&nbsp;&nbsp; "
                       "<b>Team:</b> AGENT BHARATH", ParagraphStyle(
                 'FooterLinks', fontName='Helvetica-Bold', fontSize=8.5, leading=12, textColor=colors.HexColor('#1e1b4b'), alignment=1
             ))
