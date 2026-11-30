@@ -125,7 +125,7 @@ interface AuthUser {
 export default function App() {
   const [screen, setScreen] = useState<'auth' | 'lang_gate' | 'interview' | 'test_call' | 'launch_contacts' | 'whatsapp_hub'>('auth');
   const [selectedLang, setSelectedLang] = useState<IndianLanguage>(ALL_INDIAN_LANGUAGES[0]);
-  const [ttsProvider, setTtsProvider] = useState<'free' | 'sarvam' | 'off'>('free');
+  const ttsProvider = 'free' as const;
   const sarvamEnabled = ttsProvider !== 'off';
   const [sipSoftphone, setSipSoftphone] = useState<any>(null);
   const [copiedSip, setCopiedSip] = useState(false);
@@ -912,21 +912,13 @@ export default function App() {
 
         {/* Step Navigation + Credit Saver Toggle + Account */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            onClick={() => {
-              stopAllAudio();
-              setTtsProvider((prev) => (prev === 'free' ? 'off' : 'free'));
-            }}
-            title="Prototype uses Free Neural Voice (Edge TTS / Web Speech). Ultra-realistic voices (Sarvam AI) will be used in production."
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-all mr-1 ${
-              ttsProvider === 'free'
-                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                : 'bg-amber-50 text-amber-700 border-amber-200'
-            }`}
+          <div
+            title="Prototype uses Free Neural Voice (Microsoft Edge TTS). Ultra-realistic voices (Sarvam AI) will be used in production."
+            className="px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border bg-emerald-50 text-emerald-700 border-emerald-200 mr-1 select-none"
           >
             <Volume2 className="w-3.5 h-3.5" />
-            {ttsProvider === 'free' ? 'Free Voice ($0)' : 'Text Only'}
-          </button>
+            <span>Free Voice ($0)</span>
+          </div>
 
           {authUser && (
             <>
