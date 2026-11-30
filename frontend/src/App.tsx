@@ -1342,6 +1342,50 @@ export default function App() {
                       {isUploadingDoc ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
                       <span>{isUploadingDoc ? 'Analyzing PDF...' : 'Upload PDF / Doc'}</span>
                     </button>
+                    <button
+                      type="button"
+                      disabled={isUploadingDoc}
+                      onClick={async () => {
+                        setIsUploadingDoc(true);
+                        setUploadedDocName('Indore_Prime_Realty_Brochure.pdf');
+                        try {
+                          const fileRes = await fetch('/demo_resources/Indore_Prime_Realty_Brochure.pdf');
+                          const blob = await fileRes.blob();
+                          const formData = new FormData();
+                          formData.append('file', blob, 'Indore_Prime_Realty_Brochure.pdf');
+                          formData.append('language_code', selectedLang.code);
+                          formData.append('language_name', selectedLang.name);
+                          formData.append('enable_tts', String(sarvamEnabled));
+                          formData.append('tts_provider', ttsProvider);
+
+                          const res = await fetch(`${API_BASE}/api/upload-document`, {
+                            method: 'POST',
+                            body: formData,
+                          });
+                          if (res.ok) {
+                            const data = await res.json();
+                            const nextLog: ChatMessage[] = [
+                              ...chatLog,
+                              { role: 'user', content: `📄 Uploaded business document: ${data.filename}\n[Extracted Info: ${data.extracted_preview}]` },
+                              { role: 'assistant', content: data.summary },
+                            ];
+                            setChatLog(nextLog);
+                            if (data.checklist) {
+                              setChecklist(data.checklist);
+                            }
+                            setIsUploadingDoc(false);
+                            playAudioPayload(data.audio, data.summary, selectedLang.code);
+                            return;
+                          }
+                        } catch (err) {
+                          console.error('Demo PDF load error:', err);
+                        }
+                        setIsUploadingDoc(false);
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold flex items-center gap-1"
+                    >
+                      <span>📄 Load Demo Realty Brochure</span>
+                    </button>
                     {!uploadedDocName && (
                       <button
                         onClick={() => handleSendOnboarding('I do not have any document, I will tell you everything by voice.')}
@@ -1396,6 +1440,26 @@ export default function App() {
                     {isWisprListening ? 'Listening via Wispr Flow (Speak now...)' : 'Click Mic to Speak (Wispr Flow) or Type'}
                   </span>
                   <span className="text-[11px] font-mono text-slate-400">{selectedLang.code}</span>
+                </div>
+
+                {/* Quick 1-Click Suggestion Chips for Fast Recording */}
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {[
+                    'Strictly Family Only (No Bachelors / Commercial Sub-letting)',
+                    'Indore Prime Realty — 2BHK & 3BHK Luxury Flats',
+                    'Fixed Rent ₹22,000 / month (No concession)',
+                    'Working hours: 10:00 AM to 7:00 PM for site visits',
+                  ].map((chip, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      disabled={isAiThinking}
+                      onClick={() => handleSendOnboarding(chip)}
+                      className="text-[11px] px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-violet-100 text-slate-700 hover:text-violet-800 border border-slate-200 hover:border-violet-300 font-medium transition-colors"
+                    >
+                      {chip}
+                    </button>
+                  ))}
                 </div>
 
                 <div className="flex gap-2">
