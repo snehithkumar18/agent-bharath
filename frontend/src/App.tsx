@@ -184,6 +184,8 @@ export default function App() {
 
   // WhatsApp Debrief & Recordings State
   const [isPlayingDebrief, setIsPlayingDebrief] = useState(false);
+  const [whatsappPhone, setWhatsappPhone] = useState('');
+  const [whatsappCopied, setWhatsappCopied] = useState(false);
   const [playingRecId, setPlayingRecId] = useState<string | null>(null);
   const [agentsList, setAgentsList] = useState<CompiledAgent[]>([]);
 
@@ -2117,6 +2119,9 @@ export default function App() {
                   <div className="space-y-1 text-slate-700">
                     <div><strong>Category:</strong> {compiledAgent.category}</div>
                     <div><strong>Locked Floor Price:</strong> ₹{Number(compiledAgent.floor_price).toLocaleString()}</div>
+                    {compiledAgent.working_hours && (
+                      <div><strong>Working Hours:</strong> {compiledAgent.working_hours}</div>
+                    )}
                     <div><strong>Guardrail Status:</strong> 100% Held (0% Unauthorized Discount)</div>
                     <div><strong>Action Scheduled:</strong> {compiledAgent.action}</div>
                     {bookedSlots.length > 0 && (
@@ -2127,6 +2132,58 @@ export default function App() {
                   </div>
                 </div>
               </div>
+
+              {/* Free Real WhatsApp Dispatch (wa.me deep link) */}
+              {(() => {
+                const latestSlot = bookedSlots.length > 0 ? bookedSlots[bookedSlots.length - 1] : null;
+                const waText = [
+                  `🔔 *New Qualified Lead — ${compiledAgent.business_name}*`,
+                  `• Category: ${compiledAgent.category}`,
+                  `• Locked Floor Price: ₹${Number(compiledAgent.floor_price).toLocaleString()}`,
+                  compiledAgent.working_hours ? `• Working Hours: ${compiledAgent.working_hours}` : null,
+                  `• Guardrail Status: 100% Held (0% Unauthorized Discount)`,
+                  `• Action Scheduled: ${compiledAgent.action}`,
+                  latestSlot ? `📅 *Confirmed Slot:* ${latestSlot.customer_name} — ${latestSlot.preferred_time} (${latestSlot.booking_id})` : null,
+                ].filter(Boolean).join('\n');
+
+                const digits = whatsappPhone.replace(/\D/g, '');
+                const waNumber = digits.length === 10 ? `91${digits}` : digits;
+                const waUrl = waNumber
+                  ? `https://wa.me/${waNumber}?text=${encodeURIComponent(waText)}`
+                  : `https://wa.me/?text=${encodeURIComponent(waText)}`;
+
+                return (
+                  <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                    <input
+                      type="tel"
+                      value={whatsappPhone}
+                      onChange={(e) => setWhatsappPhone(e.target.value)}
+                      placeholder="Owner/Customer WhatsApp no. (optional, e.g. 9876543210)"
+                      className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-emerald-500"
+                    />
+                    <a
+                      href={waUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md whitespace-nowrap"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" />
+                      <span>Send on WhatsApp (Free)</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(waText);
+                        setWhatsappCopied(true);
+                        setTimeout(() => setWhatsappCopied(false), 2000);
+                      }}
+                      className="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs whitespace-nowrap"
+                    >
+                      {whatsappCopied ? 'Copied!' : 'Copy'}
+                    </button>
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="lg:col-span-5 bg-white border border-slate-200 rounded-3xl p-6 shadow-xl flex flex-col gap-4">
