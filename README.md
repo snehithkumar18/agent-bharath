@@ -11,7 +11,7 @@
 > **Lead Developer:** BARKAM SNEHITH KUMAR (`snehithkumarbarkam@gmail.com`)  
 > **Executive Pitch Deck (PDF):** [`docs/AgentBharat_Pitch_Deck.pdf`](docs/AgentBharat_Pitch_Deck.pdf)  
 > **Production Roadmap:** [`docs/PRODUCTION_ROADMAP.md`](docs/PRODUCTION_ROADMAP.md)  
-> **Demo Video:** `AgentBharat_Demo_Final.mp4` (2m 57s, strictly under 3 minutes)
+> **Demo Video:** `https://youtu.be/rXz9owK8M8M` (2m 57s, strictly under 3 minutes)
 
 ---
 
@@ -152,4 +152,4 @@ docker compose up --build
 * 📑 **[Executive Pitch Deck (PDF)](docs/AgentBharat_Pitch_Deck.pdf)**
 * 📑 **[Production Roadmap & Telco Architecture](docs/PRODUCTION_ROADMAP.md)**
 * 📑 **[Full Hackathon Submission Sheet](docs/SUBMISSION.md)**
-* 🎬 **Demo Video:** `AgentBharat_Demo_Final.mp4` (2m 57s)
+* 🎬 **Demo Video:** `https://youtu.be/rXz9owK8M8M` (2m 57s)

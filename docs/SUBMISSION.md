@@ -12,7 +12,7 @@
 * **Live Deployment URL:** [https://agent-bharath-five.vercel.app](https://agent-bharath-five.vercel.app)
 * **GitHub Repository:** [https://github.com/snehithkumar18/agent-bharath](https://github.com/snehithkumar18/agent-bharath)
 * **Executive Pitch Deck (PDF):** [`docs/AgentBharat_Pitch_Deck.pdf`](AgentBharat_Pitch_Deck.pdf)
-* **Demo Video File:** `AgentBharat_Demo_Final.mp4` (Duration: Exactly 2m 57s)
+* **Demo Video File:** `https://youtu.be/rXz9owK8M8M` (Duration: Exactly 2m 57s)
 
 ---
 
