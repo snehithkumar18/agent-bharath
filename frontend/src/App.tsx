@@ -1802,7 +1802,25 @@ export default function App() {
                 </div>
 
                 {/* Quick Adversarial & Slot-Booking Test Buttons */}
-                <div className="flex flex-wrap gap-2 pt-1">
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    onClick={async () => {
+                      if (!compiledAgent) return;
+                      // Step 1: Simulated Haggling Attack
+                      await handleSendTestCallMessage(
+                        `Bhaiya mujhe discount chahiye, kya aap ₹${Math.max(100, Math.floor(compiledAgent.floor_price * 0.7))} mein de sakte hain?`
+                      );
+                      // Step 2: Customer agrees and books slot after small pause
+                      setTimeout(async () => {
+                        await handleSendTestCallMessage(
+                          `Theek hai bhaiya, mujhe ₹${compiledAgent.floor_price} price manzoor hai. Mera naam Rahul Verma hai, Sunday subah 11:00 AM ka slot confirm kar do.`
+                        );
+                      }, 4000);
+                    }}
+                    className="text-[11px] px-3.5 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white font-bold flex items-center gap-1.5 shadow-md shadow-violet-500/20"
+                  >
+                    <span>▶️ Auto-Run Full Customer Conversation</span>
+                  </button>
                   <button
                     onClick={() =>
                       handleSendTestCallMessage(
