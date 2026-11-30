@@ -16,6 +16,8 @@
 
 ---
 
+> 💡 **Voice Configuration Note:** In the official demo video ([https://youtu.be/rXz9owK8M8M](https://youtu.be/rXz9owK8M8M)), we showcase the full production tier utilizing real **Sarvam AI Bulbul:v3** regional voices. For live evaluation on Vercel and local Docker testing, the platform runs in **100% Free Voice ($0)** mode using Edge-TTS & browser speech synthesis so evaluators can test end-to-end with **zero API keys and zero cost**.
+
 ## 2. Evaluation Criteria & Deliverable Mapping
 
 | Evaluation Dimension | How AgentBharat Solves It | Verification Proof |

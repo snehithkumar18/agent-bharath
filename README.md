@@ -63,6 +63,8 @@ Hiring a full-time human receptionist costs ₹15,000–₹25,000/month, has hig
 
 ## 🧪 Evaluation Guide for Judges (Zero-Key Testing)
 
+> 💡 **Important Note on Voices:** In the official demo video ([https://youtu.be/rXz9owK8M8M](https://youtu.be/rXz9owK8M8M)), we showcase the full production experience utilizing real **Sarvam AI Bulbul:v3** regional voices. For live evaluation on Vercel and local Docker testing, the platform runs in **100% Free Voice ($0)** mode using Microsoft Edge Neural TTS & Web Speech API—enabling judges and evaluators to test all 5 steps with **zero API keys, zero credits, and zero setup friction**.
+
 We have engineered the platform for **zero-friction evaluation**. Judges can test the entire end-to-end system live in their browser without registering or providing any API keys:
 
 👉 **Live URL:** [https://agent-bharath-five.vercel.app](https://agent-bharath-five.vercel.app)

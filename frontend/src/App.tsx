@@ -125,8 +125,8 @@ interface AuthUser {
 export default function App() {
   const [screen, setScreen] = useState<'auth' | 'lang_gate' | 'interview' | 'test_call' | 'launch_contacts' | 'whatsapp_hub'>('auth');
   const [selectedLang, setSelectedLang] = useState<IndianLanguage>(ALL_INDIAN_LANGUAGES[0]);
-  const [ttsProvider, setTtsProvider] = useState<'sarvam' | 'free'>('free');
-  const sarvamEnabled = true;
+  const ttsProvider = 'free';
+  const sarvamEnabled = false;
   const [sipSoftphone, setSipSoftphone] = useState<any>(null);
   const [copiedSip, setCopiedSip] = useState(false);
 
@@ -928,15 +928,13 @@ export default function App() {
 
         {/* Step Navigation + Credit Saver Toggle + Account */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setTtsProvider('free')}
+          <div
             title="100% Free Voice ($0 Edge-TTS & Browser Web Speech)"
-            className="px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-all mr-1 bg-emerald-50 text-emerald-700 border-emerald-200"
+            className="px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border mr-1 bg-emerald-50 text-emerald-700 border-emerald-200 cursor-default select-none shadow-sm"
           >
-            <Volume2 className="w-3.5 h-3.5" />
+            <Volume2 className="w-3.5 h-3.5 text-emerald-600" />
             <span>Free Voice ($0)</span>
-          </button>
+          </div>
 
           {authUser && (
             <>
