@@ -1278,24 +1278,6 @@ export default function App() {
                   <span>{selectedLang.createLabel}</span>
                   <ArrowRight className="w-5 h-5" />
                 </button>
-
-                <button
-                  onClick={() => handleQuickTestInbound('hi')}
-                  disabled={isCompiling}
-                  className="px-5 py-4 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 border-2 border-slate-200 hover:border-violet-400 font-bold text-sm shadow-sm flex items-center gap-2 transition-all active:scale-95"
-                >
-                  <PhoneCall className="w-4 h-4 text-violet-600" />
-                  <span>Hindi Real Estate Demo</span>
-                </button>
-
-                <button
-                  onClick={() => handleQuickTestInbound('te')}
-                  disabled={isCompiling}
-                  className="px-5 py-4 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 border-2 border-slate-200 hover:border-emerald-400 font-bold text-sm shadow-sm flex items-center gap-2 transition-all active:scale-95"
-                >
-                  <PhoneCall className="w-4 h-4 text-emerald-600" />
-                  <span>Telugu Real Estate Demo</span>
-                </button>
               </div>
               <p className="text-xs text-slate-400">
                 Powered by Agent Bharath Voice Engine
