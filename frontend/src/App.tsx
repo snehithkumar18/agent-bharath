@@ -2077,21 +2077,50 @@ export default function App() {
                 Your <strong>{compiledAgent.business_name}</strong> agent is tested and approved. Upload a CSV, TXT, or PDF with customer names &amp; phone numbers—we&apos;ll arrange the call queue first, then you click Start Calling.
               </p>
 
-              <input
-                ref={contactsInputRef}
-                type="file"
-                accept=".csv,.txt,.pdf"
-                onChange={handleUploadContactsFile}
-                className="hidden"
-              />
-              <button
-                onClick={() => contactsInputRef.current?.click()}
-                disabled={isParsingContacts}
-                className="w-full py-4 px-4 rounded-2xl border-2 border-dashed border-violet-300 hover:border-violet-500 bg-violet-50/50 hover:bg-violet-50 text-violet-800 font-bold text-xs flex flex-col items-center justify-center gap-1.5 transition-all"
-              >
-                <Upload className="w-5 h-5 text-violet-600" />
-                <span>{isParsingContacts ? 'Analyzing Contacts...' : 'Upload Contacts File (CSV / TXT / PDF)'}</span>
-              </button>
+              <div className="flex flex-col gap-2">
+                <input
+                  ref={contactsInputRef}
+                  type="file"
+                  accept=".csv,.txt,.pdf"
+                  onChange={handleUploadContactsFile}
+                  className="hidden"
+                />
+                <button
+                  onClick={() => contactsInputRef.current?.click()}
+                  disabled={isParsingContacts}
+                  className="w-full py-3 px-4 rounded-2xl border-2 border-dashed border-violet-300 hover:border-violet-500 bg-violet-50/50 hover:bg-violet-50 text-violet-800 font-bold text-xs flex items-center justify-center gap-1.5 transition-all"
+                >
+                  <Upload className="w-4 h-4 text-violet-600" />
+                  <span>{isParsingContacts ? 'Analyzing Contacts...' : 'Upload Contacts File (CSV / TXT / PDF)'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isParsingContacts}
+                  onClick={async () => {
+                    setIsParsingContacts(true);
+                    try {
+                      const fileRes = await fetch('/demo_resources/Uncontacted_Leads_Indore_Realty.pdf');
+                      const blob = await fileRes.blob();
+                      const formData = new FormData();
+                      formData.append('file', blob, 'Uncontacted_Leads_Indore_Realty.pdf');
+                      const res = await fetch(`${API_BASE}/api/upload-contacts`, {
+                        method: 'POST',
+                        body: formData,
+                      });
+                      if (res.ok) {
+                        const data = await res.json();
+                        setContactsQueue(data.contacts || []);
+                      }
+                    } catch (err) {
+                      console.error('Demo leads load error:', err);
+                    }
+                    setIsParsingContacts(false);
+                  }}
+                  className="w-full py-2 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold flex items-center justify-center gap-1.5"
+                >
+                  <span>📄 Load Demo Customer Leads PDF</span>
+                </button>
+              </div>
 
               <div className="flex flex-col gap-2">
                 <div className="flex justify-between items-center text-[11px] font-bold text-slate-600">
