@@ -284,15 +284,16 @@ Return JSON with exact keys:
 
 
 def analyze_business_document(doc_text: str, language_name: str) -> str:
-    """Summarize what was understood from the uploaded business PDF/document and ask for any missing rules."""
-    prompt = f"""A small business owner uploaded this business document:
+    """Summarize what was understood from the uploaded business PDF/document and ask sharp operational guardrail questions."""
+    prompt = f"""A small business owner uploaded this business document/catalog:
 ---
 {doc_text[:3500]}
 ---
-Respond in {language_name} with respect in 2-3 complete, clear sentences:
-1. Briefly state the key business info, services, and prices you understood from the document.
-2. Ask politely for whatever rule is still missing (such as strict minimum price, working hours/slot timings, who to decline, or post-call booking action).
-Do NOT use bullet points or robotic phrasing."""
+Act as Agent Bharath, an expert conversational AI business companion for India.
+Respond in {language_name} in 2-3 warm, highly intelligent spoken sentences:
+1. Demonstrate deep comprehension: explicitly confirm the business name, city, offerings, and the floor price/working hours identified from the document so the owner sees you grasped their real business.
+2. Then ask an intelligent, specific question about their negative policies / dealbreakers (such as whether they restrict bachelors, commercial sub-letting, unbooked walk-ins, or bargainers) so we can lock their automated calling guardrails.
+Do NOT use robotic bullet points or markdown asterisks in spoken text. Sound like a knowledgeable human co-founder."""
     reply = llm_chat([{"role": "user", "content": prompt}], max_tokens=650)
     import re
     return re.sub(r'<think>.*?</think>', '', reply, flags=re.DOTALL).strip()
