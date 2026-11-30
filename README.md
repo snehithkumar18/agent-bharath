@@ -1,6 +1,7 @@
 # 🇮🇳 AgentBharat — Universal Voice Agent Platform for India
 
 > **Scaler × Wispr Flow Hackathon (Round 2 Prototype)**  
+> **Live Prototype:** [https://agent-bharath-five.vercel.app](https://agent-bharath-five.vercel.app)  
 > **Theme:** Livelihoods and small business  
 > **Team:** AGENT BHARATH  
 > **Lead Developer:** BARKAM SNEHITH KUMAR (`snehithkumarbarkam@gmail.com`)
@@ -98,10 +99,11 @@ Test whether the agent upholds its locked guardrails when subjected to adversari
 * **Frontend:** React 18, Vite, Tailwind CSS, Lucide Icons, Web Audio API, Web Speech Synthesis.
 * **Backend:** Python 3.11, FastAPI, Pydantic, Uvicorn.
 * **Voice Pipeline Integration:**
-  * **Input & Dictation:** Wispr Flow.
-  * **Indian Regional Speech (TTS):** Sarvam AI (Bulbul v2).
+  * **Input & Dictation:** Wispr Flow + Web Speech Recognition.
+  * **Prototype Voice Output (TTS — `$0` Unlimited):** Microsoft Edge Neural TTS (`edge-tts`) with browser Web Speech fallback, used in this public hackathon prototype so evaluators can test unlimited calls without credit limits.
+  * **Production Voice Output (Roadmap):** Ultra-realistic, low-latency regional neural voices (**Sarvam AI Bulbul / ElevenLabs**) will be enabled for real production deployments.
   * **Speech-to-Text (STT):** Deepgram Nova-2.
-  * **Reasoning LLM:** Groq (Llama-3.3-70b-versatile).
+  * **Reasoning LLM:** Groq (`qwen/qwen3.8-27b`).
 * **Containerization:** Multi-stage Dockerfiles & Docker Compose.
 
 ---

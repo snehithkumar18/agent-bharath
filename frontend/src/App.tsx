@@ -915,23 +915,17 @@ export default function App() {
           <button
             onClick={() => {
               stopAllAudio();
-              setTtsProvider((prev) => (prev === 'free' ? 'sarvam' : prev === 'sarvam' ? 'off' : 'free'));
+              setTtsProvider((prev) => (prev === 'free' ? 'off' : 'free'));
             }}
-            title="Switch between $0 Free Voice (Unlimited), HD Voice (Credits), or Text Only"
+            title="Prototype uses Free Neural Voice (Edge TTS / Web Speech). Ultra-realistic voices (Sarvam AI) will be used in production."
             className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-all mr-1 ${
               ttsProvider === 'free'
                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                : ttsProvider === 'sarvam'
-                ? 'bg-violet-50 text-violet-700 border-violet-200'
                 : 'bg-amber-50 text-amber-700 border-amber-200'
             }`}
           >
             <Volume2 className="w-3.5 h-3.5" />
-            {ttsProvider === 'free'
-              ? 'Free Voice ($0)'
-              : ttsProvider === 'sarvam'
-              ? 'HD Voice (Credits)'
-              : 'Text Only'}
+            {ttsProvider === 'free' ? 'Free Voice ($0)' : 'Text Only'}
           </button>
 
           {authUser && (
