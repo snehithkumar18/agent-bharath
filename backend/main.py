@@ -429,13 +429,17 @@ async def upload_business_document(
     provider = _resolve_provider(enable_tts, tts_provider)
     audio = tts_speak(summary, language_code, provider=provider)
 
+    checklist = compute_checklist_status([{"role": "user", "content": extracted_text}])
+    # A document provides catalog info, but the AI must always question & verify negative policies & dealbreakers with the owner
+    checklist["negativePolicy"] = False
+
     return {
         "filename": file.filename,
         "extracted_chars": len(extracted_text),
         "extracted_preview": extracted_text[:1000],
         "summary": summary,
         "audio": audio,
-        "checklist": compute_checklist_status([{"role": "user", "content": extracted_text}]),
+        "checklist": checklist,
     }
 
 
