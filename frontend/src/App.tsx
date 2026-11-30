@@ -126,7 +126,7 @@ export default function App() {
   const [screen, setScreen] = useState<'auth' | 'lang_gate' | 'interview' | 'test_call' | 'launch_contacts' | 'whatsapp_hub'>('auth');
   const [selectedLang, setSelectedLang] = useState<IndianLanguage>(ALL_INDIAN_LANGUAGES[0]);
   const ttsProvider = 'free' as const;
-  const sarvamEnabled = ttsProvider !== 'off';
+  const sarvamEnabled = true;
   const [sipSoftphone, setSipSoftphone] = useState<any>(null);
   const [copiedSip, setCopiedSip] = useState(false);
 
