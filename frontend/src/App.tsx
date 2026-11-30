@@ -373,7 +373,7 @@ export default function App() {
       setCompiledAgent(data.demo_agent);
       setBookedSlots(data.demo_agent.booked_slots || []);
       setContactsQueue(data.demo_agent.contacts_queue || []);
-      setScreen('test_call');
+      setScreen('lang_gate');
     } else {
       setCompiledAgent(null);
       setBookedSlots([]);
