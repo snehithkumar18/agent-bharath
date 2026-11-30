@@ -993,7 +993,7 @@ def _send_whatsapp_alert(to_phone: str, message: str, callmebot_apikey: str = ""
     cb_key = (callmebot_apikey or os.getenv("CALLMEBOT_API_KEY", "")).strip()
     if cb_key:
         try:
-            r = requests.get(
+            r = http_requests.get(
                 "https://api.callmebot.com/whatsapp.php",
                 params={"phone": f"+{digits}", "text": message, "apikey": cb_key},
                 timeout=12,
@@ -1010,7 +1010,7 @@ def _send_whatsapp_alert(to_phone: str, message: str, callmebot_apikey: str = ""
     twilio_wa_from = os.getenv("TWILIO_WHATSAPP_FROM", f"whatsapp:{default_from}").strip()
     if twilio_sid and twilio_token:
         try:
-            r = requests.post(
+            r = http_requests.post(
                 f"https://api.twilio.com/2010-04-01/Accounts/{twilio_sid}/Messages.json",
                 auth=(twilio_sid, twilio_token),
                 data={
