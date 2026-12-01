@@ -16,7 +16,7 @@
 
 ---
 
-> 💡 **Voice Configuration Note:** In the official demo video ([https://youtu.be/rXz9owK8M8M](https://youtu.be/rXz9owK8M8M)), we showcase the full production tier utilizing real **Sarvam AI Bulbul:v3** regional voices. For live evaluation on Vercel and local Docker testing, the platform runs in **100% Free Voice ($0)** mode using Edge-TTS & browser speech synthesis so evaluators can test end-to-end with **zero API keys and zero cost**.
+> 💡 **HD Interactive Voice + Automatic Free Failover:** The live web app ([https://agent-bharath-five.vercel.app](https://agent-bharath-five.vercel.app)) provides live **Sarvam AI (`bulbul:v3`) HD Voice** with SSE sentence-chunked MP3 streaming and low-latency turn-taking so judges can test interactive voice in HD without delay. If Sarvam AI credits complete—or when launched locally via `docker compose up` with zero keys—it **automatically shifts to Free Voice ($0 Edge-TTS & Browser Web Speech)** with zero crash or silence.
 
 ## 2. Evaluation Criteria & Deliverable Mapping
 

@@ -43,7 +43,7 @@
 | **Text-to-Speech (TTS)** | Sarvam AI (Bulbul:v3) / Cartesia | Graceful fallback to **Browser SpeechSynthesis** (zero keys required) or **Piper-TTS** Indian models. | Pre-cached audio buffers for top 50 common customer responses reduce TTS calls by 60%. |
 | **Telephony & SIP** | Exotel / Airtel IQ / Twilio | Multi-carrier redundancy: if Exotel routes fail, calls switch to **Tata Tele SIP Trunk** in < 2 seconds. | Direct Indian Telco SIP volume commitments cap minute cost at ₹0.18/minute. |
 
-* **Decoupled Architecture Guarantee:** No single vendor can break AgentBharat. If all external cloud AI APIs fail, the system automatically degrades to deterministic local simulation mode without crashing.
+* **Decoupled Architecture Guarantee:** No single vendor can break AgentBharat. The live app uses low-latency **Sarvam AI HD (`bulbul:v3`) MP3 streaming**, and automatically detects credit/quota exhaustion (HTTP 401/402/403/429) or missing keys to shift seamlessly mid-call to **Free Voice ($0 Edge-TTS & Browser Web Speech)** without crashing or delaying callers.
 
 ---
 

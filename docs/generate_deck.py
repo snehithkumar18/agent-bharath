@@ -345,9 +345,9 @@ def build_pdf(filename):
 
     callout_data = [
         [
-            Paragraph("<b>Live Evaluation Link:</b> Evaluators can try the prototype directly at "
+            Paragraph("<b>Live Evaluation Link:</b> Evaluators can try HD interactive voice directly at "
                       "<b><font color='#4f46e5'>https://agent-bharath-five.vercel.app</font></b>.<br/>"
-                      "<i>* Note on Voices: In the official demo video (https://youtu.be/rXz9owK8M8M), we demonstrate the full production tier using real Sarvam AI regional voices. For live evaluation on Vercel and local testing, the platform runs in 100% Free Voice mode ($0 Edge-TTS & browser speech synthesis) so evaluators can test all 5 steps with zero API keys and zero cost!</i>", card_body)
+                      "<i>* Voice Architecture: Uses live Sarvam AI (Bulbul:v3) HD MP3 streaming with SSE progressive chunks for low-latency calls, and automatically shifts seamlessly to Free Voice ($0 Edge-TTS & Browser Speech) if credits complete or when run locally via Docker with zero keys!</i>", card_body)
         ]
     ]
     t_callout = Table(callout_data, colWidths=[720])

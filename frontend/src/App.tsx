@@ -125,8 +125,10 @@ interface AuthUser {
 export default function App() {
   const [screen, setScreen] = useState<'auth' | 'lang_gate' | 'interview' | 'test_call' | 'launch_contacts' | 'whatsapp_hub'>('auth');
   const [selectedLang, setSelectedLang] = useState<IndianLanguage>(ALL_INDIAN_LANGUAGES[0]);
-  const ttsProvider = 'free';
-  const sarvamEnabled = false;
+  const [ttsProvider, setTtsProvider] = useState<'sarvam' | 'free'>('sarvam');
+  const [autoShiftedFree, setAutoShiftedFree] = useState(false);
+  const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
+  const sarvamEnabled = true;
   const [sipSoftphone, setSipSoftphone] = useState<any>(null);
   const [copiedSip, setCopiedSip] = useState(false);
 
@@ -207,6 +209,20 @@ export default function App() {
   };
 
   useEffect(() => {
+    fetch(`${API_BASE}/api/health`).catch(() => {});
+    fetch(`${API_BASE}/api/tts/status`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d) return;
+        if (d.credits_exhausted) {
+          setTtsProvider('free');
+          setAutoShiftedFree(true);
+          setVoiceNotice(d.reason || 'Sarvam AI credits completed — automatically shifted to Free Voice ($0).');
+        } else if (!d.sarvam_configured) {
+          setTtsProvider('free');
+        }
+      })
+      .catch(() => {});
     refreshAgents();
     fetch(`${API_BASE}/api/sip/softphone-info`)
       .then((r) => (r.ok ? r.json() : null))
@@ -223,6 +239,12 @@ export default function App() {
   const docInputRef = useRef<HTMLInputElement>(null);
   const contactsInputRef = useRef<HTMLInputElement>(null);
 
+  const playbackSessionRef = useRef<number>(0);
+  const audioQueueRef = useRef<Array<{ audio?: any; fallbackText?: string; langCode: string }>>([]);
+  const isQueuePlayingRef = useRef<boolean>(false);
+  const audioStreamDoneRef = useRef<boolean>(true);
+  const audioOnEndRef = useRef<(() => void) | undefined>(undefined);
+
   useEffect(() => {
     chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [chatLog, isAiThinking]);
@@ -232,9 +254,27 @@ export default function App() {
   }, [callTranscript, isCallThinking]);
 
   // -------------------------------------------------------------------------
-  // Play Real Sarvam AI Bulbul v3 Audio (with graceful fallback)
+  // Play Real Sarvam AI Bulbul v3 Audio with Streaming Queue & Auto-Fallback
   // -------------------------------------------------------------------------
+  const applyTtsFallbackState = (audioPayload: any) => {
+    if (!audioPayload) return;
+    if (audioPayload.credits_exhausted) {
+      setTtsProvider('free');
+      setAutoShiftedFree(true);
+      setVoiceNotice(
+        audioPayload.fallback_reason || 'Sarvam AI credits completed — automatically shifted to Free Voice ($0).'
+      );
+    } else if (audioPayload.key_not_set && audioPayload.fallback_from === 'sarvam') {
+      setTtsProvider('free');
+    }
+  };
+
   const stopAllAudio = () => {
+    playbackSessionRef.current += 1;
+    audioQueueRef.current = [];
+    isQueuePlayingRef.current = false;
+    audioStreamDoneRef.current = true;
+    audioOnEndRef.current = undefined;
     if (activeAudioRef.current) {
       activeAudioRef.current.pause();
       activeAudioRef.current = null;
@@ -245,51 +285,191 @@ export default function App() {
     setIsSarvamSpeaking(false);
   };
 
+  const playNextQueuedChunk = (sessionId: number) => {
+    if (sessionId !== playbackSessionRef.current) return;
+
+    const next = audioQueueRef.current.shift();
+    if (!next) {
+      isQueuePlayingRef.current = false;
+      if (audioStreamDoneRef.current) {
+        setIsSarvamSpeaking(false);
+        const cb = audioOnEndRef.current;
+        audioOnEndRef.current = undefined;
+        if (cb) cb();
+      }
+      return;
+    }
+
+    isQueuePlayingRef.current = true;
+    setIsSarvamSpeaking(true);
+
+    const payload = next.audio;
+    if (payload && payload.status === 'success' && payload.audio_base64) {
+      const mime = payload.mime_type || 'audio/mpeg';
+      const audio = new Audio(`data:${mime};base64,${payload.audio_base64}`);
+      activeAudioRef.current = audio;
+
+      audio.onended = () => {
+        if (sessionId !== playbackSessionRef.current) return;
+        playNextQueuedChunk(sessionId);
+      };
+      audio.onerror = () => {
+        if (sessionId !== playbackSessionRef.current) return;
+        playNextQueuedChunk(sessionId);
+      };
+      audio.play().catch((err) => {
+        console.warn('Audio autoplay blocked, user can click Listen:', err);
+        if (sessionId !== playbackSessionRef.current) return;
+        isQueuePlayingRef.current = false;
+        setIsSarvamSpeaking(false);
+      });
+      return;
+    }
+
+    if (next.fallbackText && 'speechSynthesis' in window) {
+      const u = new SpeechSynthesisUtterance(next.fallbackText);
+      u.lang = next.langCode;
+      u.rate = 1.08;
+      u.onend = () => {
+        if (sessionId !== playbackSessionRef.current) return;
+        playNextQueuedChunk(sessionId);
+      };
+      u.onerror = () => {
+        if (sessionId !== playbackSessionRef.current) return;
+        playNextQueuedChunk(sessionId);
+      };
+      window.speechSynthesis.speak(u);
+      return;
+    }
+
+    playNextQueuedChunk(sessionId);
+  };
+
+  const beginAudioStreamSession = (onEnd?: () => void) => {
+    stopAllAudio();
+    audioStreamDoneRef.current = false;
+    audioOnEndRef.current = onEnd;
+    return playbackSessionRef.current;
+  };
+
+  const enqueueAudioChunk = (sessionId: number, audioPayload: any, fallbackText: string, langCode: string) => {
+    if (sessionId !== playbackSessionRef.current) return;
+    applyTtsFallbackState(audioPayload);
+    if (audioPayload && audioPayload.status === 'disabled') return;
+    audioQueueRef.current.push({ audio: audioPayload, fallbackText, langCode });
+    if (!isQueuePlayingRef.current) {
+      playNextQueuedChunk(sessionId);
+    }
+  };
+
+  const finishAudioStreamSession = (sessionId: number) => {
+    if (sessionId !== playbackSessionRef.current) return;
+    audioStreamDoneRef.current = true;
+    if (!isQueuePlayingRef.current && audioQueueRef.current.length === 0) {
+      setIsSarvamSpeaking(false);
+      const cb = audioOnEndRef.current;
+      audioOnEndRef.current = undefined;
+      if (cb) cb();
+    }
+  };
+
   const playAudioPayload = (audioPayload: any, fallbackText: string, langCode: string, onEnd?: () => void) => {
     stopAllAudio();
+    applyTtsFallbackState(audioPayload);
 
     if (audioPayload && audioPayload.status === 'disabled') {
       if (onEnd) onEnd();
       return;
     }
 
-    if (audioPayload && audioPayload.status === 'success' && audioPayload.audio_base64) {
-      const mime = audioPayload.mime_type || 'audio/wav';
-      const audio = new Audio(`data:${mime};base64,${audioPayload.audio_base64}`);
-      activeAudioRef.current = audio;
-      setIsSarvamSpeaking(true);
+    const sessionId = playbackSessionRef.current;
+    audioOnEndRef.current = onEnd;
+    audioStreamDoneRef.current = true;
 
-      audio.onended = () => {
-        setIsSarvamSpeaking(false);
-        if (onEnd) onEnd();
-      };
-      audio.onerror = () => {
-        setIsSarvamSpeaking(false);
-        if (onEnd) onEnd();
-      };
-      audio.play().catch((err) => {
-        console.warn('Audio autoplay blocked, user can click Listen:', err);
-        setIsSarvamSpeaking(false);
-      });
+    if (audioPayload && Array.isArray(audioPayload.audio_chunks) && audioPayload.audio_chunks.length > 0) {
+      for (const ch of audioPayload.audio_chunks) {
+        audioQueueRef.current.push({
+          audio: { status: 'success', audio_base64: ch.audio_base64, mime_type: ch.mime_type || audioPayload.mime_type },
+          fallbackText,
+          langCode,
+        });
+      }
+      playNextQueuedChunk(sessionId);
       return;
     }
 
-    // Fallback to browser TTS if Sarvam returned fallback
-    if ('speechSynthesis' in window) {
-      const u = new SpeechSynthesisUtterance(fallbackText);
-      u.lang = langCode;
-      setIsSarvamSpeaking(true);
-      u.onend = () => {
-        setIsSarvamSpeaking(false);
-        if (onEnd) onEnd();
-      };
-      u.onerror = () => {
-        setIsSarvamSpeaking(false);
-        if (onEnd) onEnd();
-      };
-      window.speechSynthesis.speak(u);
+    if (audioPayload && audioPayload.status === 'success' && audioPayload.audio_base64) {
+      audioQueueRef.current.push({ audio: audioPayload, fallbackText, langCode });
+      playNextQueuedChunk(sessionId);
+      return;
+    }
+
+    // Fallback to instant zero-delay Browser SpeechSynthesis
+    if ('speechSynthesis' in window && fallbackText.trim()) {
+      audioQueueRef.current.push({ audio: null, fallbackText, langCode });
+      playNextQueuedChunk(sessionId);
     } else if (onEnd) {
+      audioOnEndRef.current = undefined;
       onEnd();
+    }
+  };
+
+  const streamBackendTurn = async (
+    streamPath: string,
+    payload: Record<string, any>,
+    langCode: string,
+    onMeta: (meta: any) => void,
+    onAudioDone?: () => void
+  ): Promise<boolean> => {
+    try {
+      const res = await fetch(`${API_BASE}/api/stream/${streamPath}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok || !res.body) return false;
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let sessionId: number | null = null;
+      let metaHandled = false;
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        let splitIdx = buffer.indexOf('\n\n');
+        while (splitIdx !== -1) {
+          const rawEvt = buffer.slice(0, splitIdx).trim();
+          buffer = buffer.slice(splitIdx + 2);
+          splitIdx = buffer.indexOf('\n\n');
+
+          if (!rawEvt.startsWith('data:')) continue;
+          const jsonStr = rawEvt.replace(/^data:\s*/, '');
+          try {
+            const evt = JSON.parse(jsonStr);
+            if (evt.event === 'meta') {
+              metaHandled = true;
+              sessionId = beginAudioStreamSession(onAudioDone);
+              onMeta(evt);
+            } else if (evt.event === 'audio' && sessionId !== null) {
+              enqueueAudioChunk(sessionId, evt.audio, evt.text || '', langCode);
+            } else if (evt.event === 'done' && sessionId !== null) {
+              finishAudioStreamSession(sessionId);
+            }
+          } catch {}
+        }
+      }
+
+      if (sessionId !== null) {
+        finishAudioStreamSession(sessionId);
+      }
+      return metaHandled;
+    } catch (err) {
+      console.warn(`Stream ${streamPath} fallback to JSON:`, err);
+      return false;
     }
   };
 
@@ -312,7 +492,7 @@ export default function App() {
   };
 
   // -------------------------------------------------------------------------
-  // Wispr Flow Voice-to-Text Dictation (Browser SpeechRecognition)
+  // Wispr Flow Voice-to-Text Dictation (Low-Latency isFinal Auto-Submit)
   // -------------------------------------------------------------------------
   const startWisprDictation = (
     langCode: string,
@@ -342,26 +522,49 @@ export default function App() {
     recognition.interimResults = true;
 
     let latestTranscript = '';
+    let hasSubmitted = false;
+    let finalTimer: any = null;
+
+    const flushTranscript = () => {
+      if (hasSubmitted || !latestTranscript.trim()) return;
+      hasSubmitted = true;
+      if (finalTimer) clearTimeout(finalTimer);
+      setListeningState(false);
+      try {
+        recognition.stop();
+      } catch {}
+      if (onAutoSend) {
+        onAutoSend(latestTranscript.trim());
+      }
+    };
 
     recognition.onstart = () => {
       setListeningState(true);
     };
 
     recognition.onresult = (event: any) => {
-      latestTranscript = Array.from(event.results)
-        .map((r: any) => r[0].transcript)
-        .join('');
+      const results = Array.from(event.results) as any[];
+      latestTranscript = results.map((r: any) => r[0].transcript).join('');
       onTranscript(latestTranscript);
+
+      const lastResult = results[results.length - 1];
+      if (onAutoSend && lastResult?.isFinal && latestTranscript.trim()) {
+        if (finalTimer) clearTimeout(finalTimer);
+        finalTimer = setTimeout(flushTranscript, 160);
+      }
     };
 
     recognition.onerror = (event: any) => {
+      if (finalTimer) clearTimeout(finalTimer);
       console.warn('Wispr Flow recognition error:', event.error);
       setListeningState(false);
     };
 
     recognition.onend = () => {
+      if (finalTimer) clearTimeout(finalTimer);
       setListeningState(false);
-      if (latestTranscript.trim() && onAutoSend) {
+      if (!hasSubmitted && latestTranscript.trim() && onAutoSend) {
+        hasSubmitted = true;
         onAutoSend(latestTranscript.trim());
       }
     };
@@ -466,16 +669,24 @@ export default function App() {
     });
     setIsAiThinking(true);
 
+    const payload = {
+      language_code: selectedLang.code,
+      language_name: selectedLang.name,
+      enable_tts: sarvamEnabled,
+      tts_provider: ttsProvider,
+    };
+
+    const streamed = await streamBackendTurn('greeting', payload, selectedLang.code, (meta) => {
+      setChatLog([{ role: 'assistant', content: meta.text }]);
+      setIsAiThinking(false);
+    });
+    if (streamed) return;
+
     try {
       const res = await fetch(`${API_BASE}/api/greeting`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          language_code: selectedLang.code,
-          language_name: selectedLang.name,
-          enable_tts: sarvamEnabled,
-          tts_provider: ttsProvider,
-        }),
+        body: JSON.stringify(payload),
       });
       if (res.ok) {
         const data = await res.json();
@@ -506,17 +717,25 @@ export default function App() {
     setChatLog([]);
     setIsAiThinking(true);
 
+    const payload = {
+      language_code: selectedLang.code,
+      language_name: selectedLang.name,
+      enable_tts: sarvamEnabled,
+      tts_provider: ttsProvider,
+      agent_id: compiledAgent.agent_id,
+    };
+
+    const streamed = await streamBackendTurn('greeting', payload, selectedLang.code, (meta) => {
+      setChatLog([{ role: 'assistant', content: meta.text }]);
+      setIsAiThinking(false);
+    });
+    if (streamed) return;
+
     try {
       const res = await fetch(`${API_BASE}/api/greeting`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          language_code: selectedLang.code,
-          language_name: selectedLang.name,
-          enable_tts: sarvamEnabled,
-          tts_provider: ttsProvider,
-          agent_id: compiledAgent.agent_id,
-        }),
+        body: JSON.stringify(payload),
       });
       if (res.ok) {
         const data = await res.json();
@@ -585,18 +804,44 @@ export default function App() {
     setUserInput('');
     setIsAiThinking(true);
 
+    const payload = {
+      language_code: selectedLang.code,
+      language_name: selectedLang.name,
+      messages: updatedLog,
+      enable_tts: sarvamEnabled,
+      tts_provider: ttsProvider,
+      agent_id: isUpdateMode && compiledAgent ? compiledAgent.agent_id : null,
+    };
+
+    let completedFlag = false;
+    let nextLogCaptured = updatedLog;
+    const streamed = await streamBackendTurn(
+      'converse',
+      payload,
+      selectedLang.code,
+      (meta) => {
+        nextLogCaptured = [...updatedLog, { role: 'assistant', content: meta.reply }];
+        setChatLog(nextLogCaptured);
+        if (meta.checklist) setChecklist(meta.checklist);
+        if (meta.is_complete) {
+          completedFlag = true;
+          setCompilationReady(true);
+        }
+        setIsAiThinking(false);
+      },
+      () => {
+        if (completedFlag) {
+          handleBuildAgent(nextLogCaptured);
+        }
+      }
+    );
+    if (streamed) return;
+
     try {
       const res = await fetch(`${API_BASE}/api/converse`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          language_code: selectedLang.code,
-          language_name: selectedLang.name,
-          messages: updatedLog,
-          enable_tts: sarvamEnabled,
-          tts_provider: ttsProvider,
-          agent_id: isUpdateMode && compiledAgent ? compiledAgent.agent_id : null,
-        }),
+        body: JSON.stringify(payload),
       });
 
       if (res.ok) {
@@ -785,15 +1030,35 @@ export default function App() {
     setLastGuardrailStatus('ready');
     setSipNotice(null);
 
+    const payload = {
+      agent_id: compiledAgent.agent_id,
+      enable_tts: sarvamEnabled,
+      tts_provider: ttsProvider,
+    };
+
+    const streamed = await streamBackendTurn(
+      'test-call/start',
+      payload,
+      compiledAgent.language_code,
+      (meta) => {
+        setIsConnecting(false);
+        isCallActiveRef.current = true;
+        setIsCallActive(true);
+        const initMsgs: ChatMessage[] = [{ role: 'assistant', content: meta.agent_response }];
+        callTranscriptRef.current = initMsgs;
+        setCallTranscript(initMsgs);
+      },
+      () => {
+        listenForNextCallTurn(compiledAgent.language_code);
+      }
+    );
+    if (streamed) return;
+
     try {
       const res = await fetch(`${API_BASE}/api/test-call/start`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          agent_id: compiledAgent.agent_id,
-          enable_tts: sarvamEnabled,
-          tts_provider: ttsProvider,
-        }),
+        body: JSON.stringify(payload),
       });
       if (res.ok) {
         const data = await res.json();
@@ -839,35 +1104,52 @@ export default function App() {
     setCallInput('');
     setIsCallThinking(true);
 
+    const payload = {
+      agent_id: compiledAgent.agent_id,
+      caller_message: msg,
+      history: prevHistory,
+      enable_tts: sarvamEnabled,
+      tts_provider: ttsProvider,
+      owner_whatsapp: whatsappPhone.trim() || undefined,
+    };
+
+    const applyCallTurnMeta = (data: any) => {
+      const nextMsgs: ChatMessage[] = [...updated, { role: 'assistant', content: data.agent_response }];
+      callTranscriptRef.current = nextMsgs;
+      setCallTranscript(nextMsgs);
+      setLastGuardrailStatus(data.lead_status);
+      if (data.booked_slots) {
+        setBookedSlots(data.booked_slots);
+      }
+      if (data.whatsapp_dispatch) {
+        setWhatsappDispatchResult(data.whatsapp_dispatch);
+        if (data.whatsapp_dispatch.wa_url) {
+          window.open(data.whatsapp_dispatch.wa_url, '_blank');
+        }
+      }
+      setIsCallThinking(false);
+    };
+
+    const streamed = await streamBackendTurn(
+      'test-call',
+      payload,
+      compiledAgent.language_code,
+      applyCallTurnMeta,
+      () => {
+        listenForNextCallTurn(compiledAgent.language_code);
+      }
+    );
+    if (streamed) return;
+
     try {
       const res = await fetch(`${API_BASE}/api/test-call`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          agent_id: compiledAgent.agent_id,
-          caller_message: msg,
-          history: prevHistory,
-          enable_tts: sarvamEnabled,
-          tts_provider: ttsProvider,
-          owner_whatsapp: whatsappPhone.trim() || undefined,
-        }),
+        body: JSON.stringify(payload),
       });
       if (res.ok) {
         const data = await res.json();
-        const nextMsgs: ChatMessage[] = [...updated, { role: 'assistant', content: data.agent_response }];
-        callTranscriptRef.current = nextMsgs;
-        setCallTranscript(nextMsgs);
-        setLastGuardrailStatus(data.lead_status);
-        if (data.booked_slots) {
-          setBookedSlots(data.booked_slots);
-        }
-        if (data.whatsapp_dispatch) {
-          setWhatsappDispatchResult(data.whatsapp_dispatch);
-          if (data.whatsapp_dispatch.wa_url) {
-            window.open(data.whatsapp_dispatch.wa_url, '_blank');
-          }
-        }
-        setIsCallThinking(false);
+        applyCallTurnMeta(data);
         playAudioPayload(data.audio, data.agent_response, compiledAgent.language_code, () => {
           listenForNextCallTurn(compiledAgent.language_code);
         });
@@ -926,15 +1208,46 @@ export default function App() {
           </div>
         </div>
 
-        {/* Step Navigation + Credit Saver Toggle + Account */}
+        {/* Step Navigation + HD/Free Auto-Failover Voice Badge + Account */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <div
-            title="100% Free Voice ($0 Edge-TTS & Browser Web Speech)"
-            className="px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border mr-1 bg-emerald-50 text-emerald-700 border-emerald-200 cursor-default select-none shadow-sm"
+          <button
+            type="button"
+            onClick={async () => {
+              if (ttsProvider === 'sarvam') {
+                setTtsProvider('free');
+                setAutoShiftedFree(false);
+                setVoiceNotice(null);
+              } else {
+                try {
+                  await fetch(`${API_BASE}/api/tts/reset`, { method: 'POST' });
+                } catch {}
+                setTtsProvider('sarvam');
+                setAutoShiftedFree(false);
+                setVoiceNotice(null);
+              }
+            }}
+            title={
+              ttsProvider === 'sarvam'
+                ? 'Sarvam AI HD Voice active (auto-shifts to Free Voice if credits finish). Click to switch manually.'
+                : autoShiftedFree
+                ? 'Sarvam credits completed — shifted to Free Voice ($0). Click to retry HD Voice.'
+                : 'Free Voice ($0 Edge-TTS & Browser Speech). Click to switch to Sarvam HD Voice.'
+            }
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-all mr-1 shadow-sm ${
+              ttsProvider === 'sarvam'
+                ? 'bg-violet-50 text-violet-700 border-violet-200 hover:bg-violet-100'
+                : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+            }`}
           >
-            <Volume2 className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Free Voice ($0)</span>
-          </div>
+            <Volume2 className={`w-3.5 h-3.5 ${ttsProvider === 'sarvam' ? 'text-violet-600' : 'text-emerald-600'}`} />
+            <span>
+              {ttsProvider === 'sarvam'
+                ? 'HD Voice (Sarvam AI)'
+                : autoShiftedFree
+                ? 'Free Voice ($0 • Auto)'
+                : 'Free Voice ($0)'}
+            </span>
+          </button>
 
           {authUser && (
             <>
@@ -1010,6 +1323,23 @@ export default function App() {
           )}
         </div>
       </header>
+
+      {voiceNotice && (
+        <div className="bg-amber-50 border-b border-amber-200 px-6 py-2 flex items-center justify-between text-xs text-amber-900">
+          <div className="flex items-center gap-2 font-medium">
+            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+            <span>{voiceNotice}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setVoiceNotice(null)}
+            className="p-1 rounded-lg hover:bg-amber-100 text-amber-700"
+            aria-label="Dismiss voice notice"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Visual Building Progress Overlay */}
       {isCompiling && (

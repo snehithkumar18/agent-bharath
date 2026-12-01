@@ -1,6 +1,7 @@
 import os, re, uuid, json, io, base64
 from typing import Dict, Any, List, Optional
 from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Response, Query
+from fastapi.responses import StreamingResponse
 import requests as http_requests
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -9,6 +10,10 @@ from pypdf import PdfReader
 
 from voice_engine import (
     tts_speak,
+    stream_tts_chunks,
+    get_tts_status,
+    reset_sarvam_status,
+    warm_http_pools,
     llm_chat,
     get_onboarding_system_prompt,
     AGENT_CALL_PROMPT_TEMPLATE,
@@ -28,6 +33,12 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.on_event("startup")
+def _startup_warm():
+    import threading
+    threading.Thread(target=warm_http_pools, daemon=True).start()
 
 
 @app.get("/api/health")
@@ -234,7 +245,7 @@ seed_telugu_real_estate_demo()
 class TTSRequest(BaseModel):
     text: str
     language_code: str = "hi-IN"
-    tts_provider: str = "free"
+    tts_provider: str = "sarvam"
 
 class ConversationMessage(BaseModel):
     role: str  # "user" or "assistant"
@@ -245,7 +256,7 @@ class ConverseRequest(BaseModel):
     language_name: str = "Hindi"
     messages: List[ConversationMessage]
     enable_tts: bool = True
-    tts_provider: str = "free"
+    tts_provider: str = "sarvam"
     agent_id: Optional[str] = None
 
 class ExtractCompileRequest(BaseModel):
@@ -269,21 +280,21 @@ class CompileAgentRequest(BaseModel):
 class TestCallStartRequest(BaseModel):
     agent_id: str
     enable_tts: bool = True
-    tts_provider: str = "free"
+    tts_provider: str = "sarvam"
 
 class TestCallRequest(BaseModel):
     agent_id: str
     caller_message: str
     history: Optional[List[ConversationMessage]] = []
     enable_tts: bool = True
-    tts_provider: str = "free"
+    tts_provider: str = "sarvam"
     owner_whatsapp: Optional[str] = None
 
 class GreetingRequest(BaseModel):
     language_code: str = "hi-IN"
     language_name: str = "Hindi"
     enable_tts: bool = True
-    tts_provider: str = "free"
+    tts_provider: str = "sarvam"
     agent_id: Optional[str] = None
 
 class OutboundCallRequest(BaseModel):
@@ -369,36 +380,77 @@ def get_telugu_real_estate_demo():
 def _resolve_provider(enable_tts: bool, tts_provider: str) -> str:
     if not enable_tts or tts_provider == "off":
         return "off"
-    return "free"
+    return "free" if tts_provider == "free" else "sarvam"
+
+
+def _sse_turn_response(text: str, language_code: str, provider: str, meta_payload: Dict[str, Any]) -> StreamingResponse:
+    """Stream text metadata first (~0.3s) and then ordered TTS chunks concurrently via SSE."""
+    def event_gen():
+        yield f"data: {json.dumps({'event': 'meta', **meta_payload}, ensure_ascii=False)}\n\n"
+        if provider != "off" and text.strip():
+            for chunk_evt in stream_tts_chunks(text, language_code, provider=provider):
+                yield f"data: {json.dumps({'event': 'audio', **chunk_evt}, ensure_ascii=False)}\n\n"
+        yield f"data: {json.dumps({'event': 'done'})}\n\n"
+
+    return StreamingResponse(
+        event_gen(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@app.get("/api/tts/status")
+def tts_status():
+    """Return Sarvam AI HD availability and automatic Free Voice failover state."""
+    return get_tts_status()
+
+
+@app.post("/api/tts/reset")
+def tts_reset():
+    """Reset Sarvam credit circuit breaker to retry HD Voice."""
+    return reset_sarvam_status()
 
 
 @app.post("/api/tts")
 def generate_speech(req: TTSRequest):
-    """Synthesize speech via $0 Edge-TTS ('free') or browser speech synthesis."""
-    return tts_speak(req.text, req.language_code, provider="free")
+    """Synthesize speech via Sarvam Bulbul v3 HD ('sarvam') with automatic failover to Free Voice ($0)."""
+    provider = _resolve_provider(True, req.tts_provider)
+    return tts_speak(req.text, req.language_code, provider=provider)
 
 
-@app.post("/api/greeting")
-def get_greeting(req: GreetingRequest):
-    """Get the initial AI greeting for onboarding or updating an existing agent."""
+def _prepare_greeting_text(req: GreetingRequest) -> str:
     existing = compiled_agents.get(req.agent_id) if req.agent_id else None
     system_prompt = get_onboarding_system_prompt(req.language_name, existing)
     user_trigger = (
         f"[System: Owner wants to update their existing agent for {existing['business_name']}. Ask what they want to change.]"
         if existing
-        else f"[System: User selected {req.language_name} and clicked Create Agent. Greet warmly, first ask if they have any business PDF/document to upload (or if they want to tell you directly), and mention you'll ask for customer contacts after testing.]"
+        else f"[System: User selected {req.language_name} and clicked Create Agent. Greet warmly in 1-2 short sentences, ask if they have a business PDF/brochure to upload or want to tell you directly by voice.]"
     )
     greeting_text = llm_chat(
         [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_trigger},
         ],
-        max_tokens=650,
+        max_tokens=260,
     )
-    greeting_text = re.sub(r'<think>.*?</think>', '', greeting_text, flags=re.DOTALL).strip()
+    return re.sub(r'<think>.*?</think>', '', greeting_text, flags=re.DOTALL).strip()
+
+
+@app.post("/api/greeting")
+def get_greeting(req: GreetingRequest):
+    """Get the initial AI greeting for onboarding or updating an existing agent."""
+    greeting_text = _prepare_greeting_text(req)
     provider = _resolve_provider(req.enable_tts, req.tts_provider)
     audio = tts_speak(greeting_text, req.language_code, provider=provider)
     return {"text": greeting_text, "audio": audio}
+
+
+@app.post("/api/stream/greeting")
+def stream_greeting(req: GreetingRequest):
+    """Stream onboarding greeting text immediately, followed by parallel sentence audio chunks."""
+    greeting_text = _prepare_greeting_text(req)
+    provider = _resolve_provider(req.enable_tts, req.tts_provider)
+    return _sse_turn_response(greeting_text, req.language_code, provider, {"text": greeting_text})
 
 
 @app.post("/api/upload-document")
@@ -407,7 +459,7 @@ async def upload_business_document(
     language_code: str = Form("hi-IN"),
     language_name: str = Form("Hindi"),
     enable_tts: bool = Form(True),
-    tts_provider: str = Form("free"),
+    tts_provider: str = Form("sarvam"),
 ):
     """Parse uploaded PDF/TXT business document, summarize what was understood, and continue conversation."""
     content_bytes = await file.read()
@@ -443,31 +495,41 @@ async def upload_business_document(
     }
 
 
-@app.post("/api/converse")
-def converse(req: ConverseRequest):
-    """Conversational onboarding or update - send chat history, get next AI response + audio."""
+def _prepare_converse_data(req: ConverseRequest) -> Dict[str, Any]:
     existing = compiled_agents.get(req.agent_id) if req.agent_id else None
     system_prompt = get_onboarding_system_prompt(req.language_name, existing)
     messages = [{"role": "system", "content": system_prompt}]
     for m in req.messages:
         messages.append({"role": m.role, "content": m.content})
 
-    reply = llm_chat(messages, max_tokens=650)
+    reply = llm_chat(messages, max_tokens=280)
     reply = re.sub(r'<think>.*?</think>', '', reply, flags=re.DOTALL).strip()
 
     is_complete = "COMPILATION_COMPLETE" in reply
     display_reply = reply.replace("COMPILATION_COMPLETE", "").strip()
-
-    provider = _resolve_provider(req.enable_tts, req.tts_provider)
-    audio = tts_speak(display_reply, req.language_code, provider=provider)
     msg_dicts = [{"role": m.role, "content": m.content} for m in req.messages]
-
     return {
         "reply": display_reply,
-        "audio": audio,
         "is_complete": is_complete,
         "checklist": compute_checklist_status(msg_dicts, is_complete=is_complete),
     }
+
+
+@app.post("/api/converse")
+def converse(req: ConverseRequest):
+    """Conversational onboarding or update - send chat history, get next AI response + audio."""
+    data = _prepare_converse_data(req)
+    provider = _resolve_provider(req.enable_tts, req.tts_provider)
+    data["audio"] = tts_speak(data["reply"], req.language_code, provider=provider)
+    return data
+
+
+@app.post("/api/stream/converse")
+def stream_converse(req: ConverseRequest):
+    """Stream onboarding reply text immediately, followed by parallel sentence audio chunks."""
+    data = _prepare_converse_data(req)
+    provider = _resolve_provider(req.enable_tts, req.tts_provider)
+    return _sse_turn_response(data["reply"], req.language_code, provider, data)
 
 
 @app.post("/api/extract-and-compile")
@@ -558,9 +620,7 @@ def compile_agent(req: CompileAgentRequest):
     return agent_data
 
 
-@app.post("/api/test-call/start")
-def start_test_call(req: TestCallStartRequest):
-    """Start a live voice test call with the compiled agent."""
+def _prepare_test_call_start(req: TestCallStartRequest):
     agent = compiled_agents.get(req.agent_id)
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found")
@@ -569,20 +629,29 @@ def start_test_call(req: TestCallStartRequest):
         {"role": "system", "content": agent["system_prompt"]},
         {"role": "user", "content": "[System: Incoming phone call connected. Greet the caller warmly in 1 short sentence in your configured language, introduce the business, and ask how you can help.]"},
     ]
-    greeting = llm_chat(messages, max_tokens=650)
+    greeting = llm_chat(messages, max_tokens=200)
     greeting = re.sub(r'<think>.*?</think>', '', greeting, flags=re.DOTALL).strip()
+    return agent, greeting
+
+
+@app.post("/api/test-call/start")
+def start_test_call(req: TestCallStartRequest):
+    """Start a live voice test call with the compiled agent."""
+    agent, greeting = _prepare_test_call_start(req)
     provider = _resolve_provider(req.enable_tts, req.tts_provider)
     audio = tts_speak(greeting, agent["language_code"], provider=provider)
-
-    return {
-        "agent_response": greeting,
-        "audio": audio,
-    }
+    return {"agent_response": greeting, "audio": audio}
 
 
-@app.post("/api/test-call")
-def test_call(req: TestCallRequest):
-    """Multi-turn inbound test call to a compiled agent with real slot/meeting booking."""
+@app.post("/api/stream/test-call/start")
+def stream_start_test_call(req: TestCallStartRequest):
+    """Stream test-call opening greeting immediately, followed by sentence audio chunks."""
+    agent, greeting = _prepare_test_call_start(req)
+    provider = _resolve_provider(req.enable_tts, req.tts_provider)
+    return _sse_turn_response(greeting, agent["language_code"], provider, {"agent_response": greeting})
+
+
+def _prepare_test_call_turn(req: TestCallRequest):
     agent = compiled_agents.get(req.agent_id)
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found")
@@ -593,10 +662,9 @@ def test_call(req: TestCallRequest):
             messages.append({"role": h.role, "content": h.content})
     messages.append({"role": "user", "content": req.caller_message})
 
-    raw_reply = llm_chat(messages, max_tokens=650)
+    raw_reply = llm_chat(messages, max_tokens=240)
     raw_reply = re.sub(r'<think>.*?</think>', '', raw_reply, flags=re.DOTALL).strip()
 
-    # Extract BOOKED_SLOT if present
     booked_slot = None
     slot_match = re.search(r'BOOKED_SLOT:\s*([^\n|]+)\|([^\n]+)', raw_reply)
     if slot_match:
@@ -635,9 +703,6 @@ def test_call(req: TestCallRequest):
             "message": wa_msg,
         }
 
-    provider = _resolve_provider(req.enable_tts, req.tts_provider)
-    audio = tts_speak(raw_reply, agent["language_code"], provider=provider)
-
     disq = agent.get("disqualifiers", "").lower()
     caller_lower = req.caller_message.lower()
 
@@ -649,15 +714,32 @@ def test_call(req: TestCallRequest):
     elif any(w in caller_lower for w in [d.strip() for d in disq.split(",") if len(d.strip()) > 2]):
         lead_status = "disqualified"
 
-    return {
+    turn_data = {
         "agent_response": raw_reply,
-        "audio": audio,
         "guardrail_held": guardrail_held,
         "lead_status": lead_status,
         "booked_slot": booked_slot,
         "booked_slots": agent.get("booked_slots", []),
         "whatsapp_dispatch": whatsapp_dispatch,
     }
+    return agent, turn_data
+
+
+@app.post("/api/test-call")
+def test_call(req: TestCallRequest):
+    """Multi-turn inbound test call to a compiled agent with real slot/meeting booking."""
+    agent, turn_data = _prepare_test_call_turn(req)
+    provider = _resolve_provider(req.enable_tts, req.tts_provider)
+    turn_data["audio"] = tts_speak(turn_data["agent_response"], agent["language_code"], provider=provider)
+    return turn_data
+
+
+@app.post("/api/stream/test-call")
+def stream_test_call(req: TestCallRequest):
+    """Stream test-call text and guardrails immediately, followed by parallel sentence audio chunks."""
+    agent, turn_data = _prepare_test_call_turn(req)
+    provider = _resolve_provider(req.enable_tts, req.tts_provider)
+    return _sse_turn_response(turn_data["agent_response"], agent["language_code"], provider, turn_data)
 
 
 def _make_twilio_audio_url(text: str, language_code: str, base_url: str, provider: str = "free") -> Optional[str]:

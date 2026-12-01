@@ -61,9 +61,9 @@ Hiring a full-time human receptionist costs ₹15,000–₹25,000/month, has hig
 
 ---
 
-## 🧪 Evaluation Guide for Judges (Zero-Key Testing)
+## 🧪 Evaluation Guide for Judges (HD Interactive Voice & Zero-Key Failover)
 
-> 💡 **Important Note on Voices:** In the official demo video ([https://youtu.be/rXz9owK8M8M](https://youtu.be/rXz9owK8M8M)), we showcase the full production experience utilizing real **Sarvam AI Bulbul:v3** regional voices. For live evaluation on Vercel and local Docker testing, the platform runs in **100% Free Voice ($0)** mode using Microsoft Edge Neural TTS & Web Speech API—enabling judges and evaluators to test all 5 steps with **zero API keys, zero credits, and zero setup friction**.
+> 💡 **HD Sarvam AI Voice + Zero-Downtime Free Auto-Shift:** The live prototype ([https://agent-bharath-five.vercel.app](https://agent-bharath-five.vercel.app)) defaults to **Sarvam AI (`bulbul:v3`) HD Voice** powered by low-latency Server-Sent Events (SSE) progressive sentence streaming, Groq fast inference, and instant `isFinal` Wispr dictation for interactive real-time calls without delay. If Sarvam AI credits ever complete—or when judges run locally via `docker compose up` with zero API keys—the system **automatically shifts seamlessly to Free Voice ($0 Edge Neural TTS & Browser Web Speech)** without interrupting the conversation.
 
 We have engineered the platform for **zero-friction evaluation**. Judges can test the entire end-to-end system live in their browser without registering or providing any API keys:
 
