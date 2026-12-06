@@ -1,157 +1,160 @@
-# 🇮🇳 AgentBharat — Universal Voice-First AI Agent Platform for India
+# AgentBharat — Voice-First AI Receptionist & Guardrail Platform
 
-[![Live Prototype](https://img.shields.io/badge/Live%20Demo-agent--bharath--five.vercel.app-4f46e5?style=for-the-badge&logo=vercel)](https://agent-bharath-five.vercel.app)
-[![Hackathon](https://img.shields.io/badge/Scaler%20x%20Wispr%20Flow-Build%20for%20Bharat%202026-0891b2?style=for-the-badge)](https://agent-bharath-five.vercel.app)
-[![Theme](https://img.shields.io/badge/Theme-Livelihoods%20%26%20Small%20Business-059669?style=for-the-badge)](https://agent-bharath-five.vercel.app)
-[![Zero-Key Evaluation](https://img.shields.io/badge/Zero--Key%20Evaluation-Ready-amber?style=for-the-badge)](https://agent-bharath-five.vercel.app)
+[![CI](https://github.com/snehithkumar18/agent-bharath/actions/workflows/ci.yml/badge.svg)](https://github.com/snehithkumar18/agent-bharath/actions/workflows/ci.yml)
+[![Live Demo](https://img.shields.io/badge/Live%20App-agent--bharath--five.vercel.app-4f46e5?style=flat-square&logo=vercel)](https://agent-bharath-five.vercel.app)
+[![Demo Video](https://img.shields.io/badge/Demo%20Video-YouTube-dc2626?style=flat-square&logo=youtube)](https://youtu.be/rXz9owK8M8M)
+[![Docker](https://img.shields.io/badge/Docker-Zero--Key%20Ready-059669?style=flat-square&logo=docker)](#local-quickstart-zero-keys-required)
 
-> **Scaler × Wispr Flow Hackathon 2026 (Round 2 Build Phase Submission)**  
-> **Live Prototype:** [https://agent-bharath-five.vercel.app](https://agent-bharath-five.vercel.app)  
-> **Team:** AGENT BHARATH  
-> **Lead Developer:** BARKAM SNEHITH KUMAR (`snehithkumarbarkam@gmail.com`)  
-> **Executive Pitch Deck (PDF):** [`docs/AgentBharat_Pitch_Deck.pdf`](docs/AgentBharat_Pitch_Deck.pdf)  
-> **Production Roadmap:** [`docs/PRODUCTION_ROADMAP.md`](docs/PRODUCTION_ROADMAP.md)  
-> **Demo Video:** `https://youtu.be/rXz9owK8M8M` (2m 57s, strictly under 3 minutes)
+**A voice-first AI phone receptionist for Indian small businesses (real estate, clinics, coaching, garages) that compiles spoken business rules or brochure PDFs into a multilingual voice agent with locked floor-price guardrails.**  
+**Built with React 18 + TypeScript + Vite (`frontend/`), Python FastAPI (`backend/`), Groq LLM (`qwen/qwen3.8-27b`), Sarvam AI (`bulbul:v3` MP3 TTS), and Server-Sent Events (SSE) progressive sentence streaming.**  
+**Starts cleanly with zero API keys via deterministic LLM fallbacks + `$0 Edge-TTS` / Browser Web Speech, and automatically fails over mid-call if Sarvam AI credits hit `401/402/403/429`.**
 
----
+* **Live Deployment:** [https://agent-bharath-five.vercel.app](https://agent-bharath-five.vercel.app) *(Verified HTTP `200` on 2026-12-06; backed by Render FastAPI at `https://agent-bharath.onrender.com`)*
+* **Demo Video:** [https://youtu.be/rXz9owK8M8M](https://youtu.be/rXz9owK8M8M) *(2m 57s hackathon cut)* • **60–90s Script & Notes:** [`docs/DEMO_SCRIPT_60_90S.md`](docs/DEMO_SCRIPT_60_90S.md) *(`[verify]` — 60–90s re-cut script ready to record)*
+* **Demo Account:** Click **1-Click Demo Account Login** (`demo@agentbharath.in` / `demo123`) to inspect the pre-seeded **Hyderabad Prime Realty** Hindi agent (`₹22,000` rent floor, family-only policy).
 
-## 🎯 Executive Summary & The Bharat Vision
-
-**AgentBharat** is an autonomous, voice-first AI agent platform designed specifically for India's **63 million micro, small, and medium enterprises (MSMEs)**. Real estate brokers in Indore, dental clinics in Hyderabad, coaching centers in Kota, and automobile garages in Pune lose **35% to 40% of their annual revenue** simply because they cannot answer phone calls during peak hours, site visits, surgeries, or after 7:00 PM.
-
-Hiring a full-time human receptionist costs ₹15,000–₹25,000/month, has high turnover, and cannot work 24/7. Meanwhile, Western AI voice tools (Vapi, Bland, Retell) fail in Bharat: they cost $0.15/minute in USD, require English prompt engineering, hallucinate pricing discounts, and demand complex web dashboards that Indian merchants never use.
-
-**AgentBharat transforms this reality with zero typing, zero coding, and zero prompt engineering:**
-1. **Vernacular Voice & Document Ingestion:** The business owner speaks their rules in their native tongue (Hindi, Hinglish, Tamil, Telugu, Marathi, Bengali, Kannada, Gujarati, Malayalam, English) or simply uploads a property/business brochure PDF.
-2. **Deterministic 5-Pillar Commerce Guardrails:** The platform extracts their operational catalog, locks a non-negotiable floor price (e.g. Min ₹22,000/mo), enforces strict qualification rules ("Strictly Family Only"), and bounds operating hours.
-3. **Sub-400ms Voice Agent:** Handles incoming phone calls autonomously with code-switching, defends floor prices firmly against aggressive haggling, and schedules confirmed walkthrough slots.
-4. **WhatsApp Action Hub & 8:00 PM Audio Secretary:** The merchant receives instant verified lead alert cards and an evening voice debrief in their mother tongue summarizing revenue captured and appointments booked.
+![AgentBharat Live Voice Flow — Hyderabad Prime Realty Guardrail Check](./docs/assets/voice-flow-preview.png)
 
 ---
 
-## 🏗️ System Architecture
+## What is Real vs Mocked
 
+| Capability | Status | Exact Implementation & Limits |
+|---|---|---|
+| **Voice Output (TTS)** | **Real + Auto-Fallback** | Calls Sarvam AI `bulbul:v3` (`output_audio_codec: "mp3"`) via HTTP in `backend/voice_engine.py`, streamed sentence-by-sentence over SSE. On `401/402/403/429`, quota errors, or missing `SARVAM_API_KEY`, a circuit breaker shifts that turn and subsequent turns to `edge-tts`, then Browser `window.speechSynthesis`. |
+| **LLM Reasoning & PDF Parsing** | **Real + Deterministic Fallback** | Uses Groq Chat Completions (`reasoning_effort: "none"` for Qwen) + `pypdf` PDF text extraction (`POST /api/upload-document`). When `GROQ_API_KEY` is unset, falls back to keyword-routed responses in `_zero_key_llm_fallback()`. |
+| **Voice Input (STT / Mic)** | **Real in Browser; Worker `[verify]`** | Web app uses Browser `SpeechRecognition` / `webkitSpeechRecognition` (`startWisprDictation` in `App.tsx`, Chrome/Edge). A separate `livekit_worker.py` script configures Deepgram + Silero VAD + LiveKit Agents (`[verify]` — not exercised in web CI). |
+| **Guardrails & Slot Booking** | **Prompt-Guided + Keyword Checks** | Injects `floor_price`, `working_hours`, and `disqualifiers` into the system prompt (`AGENT_CALL_PROMPT_TEMPLATE`), classifies turns by caller keywords (`haggling_blocked` / `disqualified`), and parses `BOOKED_SLOT: <Name> \| <Time>` markers from replies. |
+| **Auth, Agents & Persistence** | **Seeded In-Memory Mock** | `users_db` and `compiled_agents` live in Python dictionaries (`backend/main.py`) pre-seeded with Hyderabad Hindi & Telugu demos. No external database; state resets on API restart. |
+| **WhatsApp Lead Alerts & Audio Debrief** | **Deep-Link Real; Auto-Push Optional** | Generates real `https://wa.me/<number>?text=...` links in the UI and synthesizes on-demand audio debriefs via `/api/tts`. Optional server-side send via CallMeBot / Twilio API is disabled unless env keys are set. |
+| **PSTN / SIP Outbound Calling** | **Env-Gated / Simulated Queue** | `POST /api/calls/outbound` and `/api/campaign/start` attempt Twilio Programmable Voice or LiveKit SIP if credentials are present (`[verify]`); otherwise return fallback/scheduled queue states for browser testing. |
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart LR
+    subgraph Browser["Browser Client (React 18 + TypeScript + Vite)"]
+        Mic["SpeechRecognition<br/>(isFinal 160ms Auto-Send)"]
+        UI["UI & Guardrail State"]
+        SSEClient["SSE ReadableStream<br/>Chunked Audio Queue"]
+        WebSpeech["Browser Web Speech<br/>(Last-Resort Fallback)"]
+    end
+
+    subgraph API["FastAPI Backend (Python 3.11)"]
+        Stream["/api/stream/* & /api/test-call"]
+        LLMRouter["llm_chat()<br/>(Groq + Zero-Key Fallback)"]
+        TTSRouter["tts_speak() / stream_tts_chunks()<br/>(Circuit Breaker + LRU Cache)"]
+        MemDB[("In-Memory Store<br/>users_db, compiled_agents")]
+    end
+
+    subgraph CloudAI["Cloud Inference (When Keys Set)"]
+        Groq["Groq API<br/>(qwen/qwen3.8-27b)"]
+        Sarvam["Sarvam AI API<br/>(bulbul:v3 MP3)"]
+    end
+
+    subgraph Failover["Zero-Key / Quota Failover"]
+        DetLLM["_zero_key_llm_fallback()"]
+        EdgeTTS["edge-tts Neural MP3 ($0)"]
+    end
+
+    subgraph Optional["Env-Gated External Services [verify]"]
+        SIP["Twilio / LiveKit SIP Worker"]
+        WA["wa.me Deep Link / Twilio WA"]
+    end
+
+    Mic --> Stream
+    Stream --> LLMRouter
+    Stream --> MemDB
+    LLMRouter -->|GROQ_API_KEY present| Groq
+    LLMRouter -->|Missing key / error| DetLLM
+    Stream --> TTSRouter
+    TTSRouter -->|SARVAM_API_KEY active| Sarvam
+    TTSRouter -->|401/402/403/429 or no key| EdgeTTS
+    Stream -->|SSE meta + MP3 chunks| SSEClient
+    SSEClient -->|fallback status| WebSpeech
+    SSEClient --> UI
+    API -.->|Optional credentials| SIP
+    UI -.-> WA
 ```
-[ Business Owner Speaks via Wispr Flow OR Uploads Brochure PDF ]
-                               │
-                               ▼
-        [ Universal 5-Pillar Commerce Guardrail Compiler ]
-   ┌────────────────┬────────────────┬────────────────┬────────────────┐
-   ▼                ▼                ▼                ▼                ▼
-[ Pillar 1 ]     [ Pillar 2 ]     [ Pillar 3 ]     [ Pillar 4 ]     [ Pillar 5 ]
-  OFFERINGS     PRICING FLOOR    QUALIFICATION    HOURS & SLOTS    WHATSAPP HUB
- (Inventory &   (Strict ₹22k     (Strict Family    (10 AM - 7 PM;   (8 PM Audio
-  Catalog)       Floor Guard)     Disqualifier)     Confirmed Walk)  Debrief)
-   │                │                │                │                │
-   └────────────────┴────────┬───────┴────────────────┴────────────────┘
-                             ▼
-            [ Glowing Agent Compilation Studio ]
-         (Deterministic Code-Locked Anti-Hallucination)
-                             │
-                             ▼
-         [ In-Browser Judge Sandbox & Telephony Call ]
-          (Adversarial Stress-Testing: Haggling Defense)
-                             │
-                             ▼
-         [ Outbound Contacts & Missed-Call Recovery ]
-                             │
-                             ▼
-       [ WhatsApp Verified Lead Card & Native Voice Secretary ]
-```
 
 ---
 
-## 🧪 Evaluation Guide for Judges (HD Interactive Voice & Zero-Key Failover)
+## 60–90 Second Demo Script
 
-> 💡 **HD Sarvam AI Voice + Zero-Downtime Free Auto-Shift:** The live prototype ([https://agent-bharath-five.vercel.app](https://agent-bharath-five.vercel.app)) defaults to **Sarvam AI (`bulbul:v3`) HD Voice** powered by low-latency Server-Sent Events (SSE) progressive sentence streaming, Groq fast inference, and instant `isFinal` Wispr dictation for interactive real-time calls without delay. If Sarvam AI credits ever complete—or when judges run locally via `docker compose up` with zero API keys—the system **automatically shifts seamlessly to Free Voice ($0 Edge Neural TTS & Browser Web Speech)** without interrupting the conversation.
+Full shot list and recording checklist live in [`docs/DEMO_SCRIPT_60_90S.md`](docs/DEMO_SCRIPT_60_90S.md). Summary flow:
 
-We have engineered the platform for **zero-friction evaluation**. Judges can test the entire end-to-end system live in their browser without registering or providing any API keys:
+1. **`0:00–0:12`** Open [https://agent-bharath-five.vercel.app](https://agent-bharath-five.vercel.app), note the **`HD Voice (Sarvam AI)`** badge, click **1-Click Demo Account Login** (`Hyderabad Prime Realty`).
+2. **`0:12–0:25`** Click **3. Test Agent** -> **Start Live Voice Test Call** and hear the Hindi greeting.
+3. **`0:25–0:48`** Speak (or click **Test Haggling Attack**): ask for `₹18,000` rent -> watch SSE stream text first and Sarvam HD voice reject the discount while holding `₹22,000` (`haggling_blocked`).
+4. **`0:48–1:05`** Show the zero-key / quota failover path switching cleanly to **`Free Voice ($0)`**, then book a `Sunday 11:00 AM` slot and inspect `BOOKED_SLOT` + WhatsApp link.
+5. **`1:05–1:20`** End on the Mermaid architecture diagram and Real-vs-Mocked table in `README.md`.
 
-👉 **Live URL:** [https://agent-bharath-five.vercel.app](https://agent-bharath-five.vercel.app)
-
-### Step-by-Step Test Script
-
-1. **Step 1: Language Gate & PDF Intake**
-   * Select your preferred language (e.g. Hindi, Hinglish, Telugu, Tamil, English).
-   * Drag-and-drop the pre-loaded **Indore Prime Realty Property Brochure PDF**.
-   * Observe the AI analyze pricing, 2BHK/3BHK units, and deposit terms in real time.
-
-2. **Step 2: Guardrails & Deploy Animation**
-   * Select **"Strictly Family Only"** and set the floor price to **₹22,000**.
-   * Click **"Deploy Agent"** / **"Build & Deploy"**.
-   * Watch the compilation animation assemble the locked agent in under 5 seconds.
-   * Listen to the AI Agent confirm activation in Hindi.
-
-3. **Step 3: Telephony Sandbox & Adversarial Test Call**
-   * Click **"Start Live Call"** or test via browser microphone/audio.
-   * **Test Haggling Defense:** The caller aggressively demands ₹18,000 rent.  
-     👉 *Result:* The agent firmly rejects the discount: *"जी नहीं, मालिक का सख्त निर्देश है कि न्यूनतम किराया 22,000 रुपये है।"*
-   * **Test Policy Enforcement:** The caller asks about bachelor occupancy.  
-     👉 *Result:* The agent politely declines based on the locked family-only policy.
-   * **Test Booking Confirmation:** The caller accepts ₹22,000 and books Sunday 11:00 AM.  
-     👉 *Result:* The agent locks the slot and confirms WhatsApp notification.
-
-4. **Step 4: Launch & Outbound Contacts Engine**
-   * Inspect the priority lead table.
-   * Trigger automated outbound recovery calls for uncontacted leads.
-
-5. **Step 5: WhatsApp Action Hub & 8:00 PM Voice Debrief**
-   * Inspect the instant **WhatsApp Verified Lead Alert Card** generated for the owner.
-   * Click **Play** on the **WhatsApp Audio Secretary Player** to hear the personal debrief in Hindi.
+*(Existing full hackathon recording: [https://youtu.be/rXz9owK8M8M](https://youtu.be/rXz9owK8M8M); 60–90s trimmed cut marked `[verify]` until recorded.)*
 
 ---
 
-## ⚡ Local Setup (One-Command Launch)
+## Tech Stack
 
+* **Frontend:** React 18, TypeScript, Vite, Tailwind CSS, Lucide Icons (`frontend/src/App.tsx`)
+* **Backend:** Python 3.11, FastAPI, Pydantic, `requests` HTTP connection pooling, `pypdf`, `edge-tts` (`backend/main.py`, `backend/voice_engine.py`)
+* **Testing & CI:** `pytest`, `ruff`, `mypy`, ESLint, `tsc`, GitHub Actions (`.github/workflows/ci.yml`)
+* **Deployment:** Vercel (frontend static build + SPA rewrites), Render (`render.yaml` / backend API), Docker Compose (`docker-compose.yml`)
+
+---
+
+## Local Quickstart (Zero Keys Required)
+
+### Option 1: Docker Compose (One Command)
 ```bash
-# 1. Clone repository
 git clone https://github.com/snehithkumar18/agent-bharath.git
 cd agent-bharath
-
-# 2. Run with Docker Compose (Zero Keys Needed)
 docker compose up --build
 ```
+* **Frontend UI:** [http://localhost:3000](http://localhost:3000)
+* **Backend Swagger Docs:** [http://localhost:8000/docs](http://localhost:8000/docs)
 
-* **Frontend UI:** Open [http://localhost:3000](http://localhost:3000)
-* **Backend API:** Open [http://localhost:8000/docs](http://localhost:8000/docs)
+*(Optional: copy `.env.example` to `.env` and populate `GROQ_API_KEY` and `SARVAM_API_KEY` for cloud inference and HD TTS. Without `.env`, the app starts using deterministic fallbacks and free TTS.)*
 
----
+### Option 2: Run Tests & Checks Locally
+```bash
+# Backend lint, syntax/type checks & pytest
+cd backend
+pip install -r requirements.txt pytest ruff mypy
+ruff check . --select E9,F63,F7,F82,F401,F841
+pytest tests -v
 
-## 🛣️ Production Roadmap to National Scale
-
-| Horizon | Timeline | Milestone | Key Technical Deliverables |
-|---|---|---|---|
-| **Phase 1** | Q1–Q2 2026 | Indian Telco SIP Trunking | Integration with **Exotel**, **Tata Tele**, and **Airtel IQ**; instant 10-digit virtual +91 numbers; automated GSM busy/unanswered call-forwarding. |
-| **Phase 2** | Q3 2026 | Offline GSM/PSTN Bridge | Zero-data voice bridge for Tier-3/4 towns; merchants update catalog rules by leaving a WhatsApp voice note. |
-| **Phase 3** | Q4 2026 | Sub-300ms WebRTC Edge Engine | Indian edge inference in Mumbai & Chennai; full-duplex interruption handling and street noise cancellation. |
-| **Phase 4** | 2027 | Bharat UPI Voice Integration | Conversational dynamic UPI QR code dispatch over WhatsApp during live calls to capture instant booking tokens. |
-
-*(Read the complete technical specification in [`docs/PRODUCTION_ROADMAP.md`](docs/PRODUCTION_ROADMAP.md)).*
-
----
-
-## 📊 Business Model & Unit Economics
-
-* **Free Forever Plan:** 50 calls/month free for micro-entrepreneurs. Includes viral watermark *"Powered by AgentBharat"* on every WhatsApp booking card.
-* **Pro Plan (₹799 / month):** 500 calls/month, dedicated +91 Indian virtual number, outbound recovery engine, evening audio debrief.
-* **Business Plan (₹1,999 / month):** 2,000 calls/month, multi-agent branches, CRM integrations (Tally, Google Sheets).
-* **Unit Margin:** Blended cost of ₹0.48/minute vs revenue of ₹2.00/minute = **76% Gross Profit Margin** at scale.
+# Frontend lint, typecheck & production build
+cd ../frontend
+npm ci
+npm run lint
+npm run typecheck
+npm run build
+```
 
 ---
 
-## 🏆 Hackathon Evaluation Criteria Checklist
+## Project Structure & Documentation
 
-- [x] **Voice-First for India:** 10 Indian mother tongues, Wispr Flow dictation, Sarvam regional synthesis, zero English requirement.
-- [x] **Core Theme Relevance (Livelihoods & Small Business):** Solves the ₹1.2 Lakh Crore missed-call revenue leakage for 63M Indian MSMEs.
-- [x] **Zero-Key Execution:** Deployed live on Vercel and runs locally with zero API keys required.
-- [x] **Anti-Hallucination Guardrails:** Hardcoded 5-pillar mathematical constraints that cannot be broken by caller prompt injection or haggling.
-- [x] **Production Completeness:** Complete 5-step lifecycle demonstrated in video and interactive sandbox.
+```text
+├── .github/workflows/ci.yml     # Backend (ruff, mypy/py_compile, pytest) + Frontend (eslint, tsc, build)
+├── backend/
+│   ├── main.py                  # FastAPI routes, SSE streams, seeded Hyderabad demos, Twilio/WA hooks
+│   ├── voice_engine.py          # Groq LLM client, Sarvam MP3 TTS + credit circuit breaker, Edge-TTS fallback
+│   ├── config.py                # Env settings and Indian language voice mappings
+│   ├── models.py                # Pydantic schemas for guardrails and simulation
+│   ├── livekit_worker.py        # Optional LiveKit Agents + Deepgram + Silero VAD worker [verify]
+│   └── tests/                   # Pytest API & unit tests
+├── frontend/
+│   ├── src/App.tsx              # Voice onboarding, SSE audio queue, test-call sandbox, WhatsApp hub
+│   └── eslint.config.mjs        # ESLint configuration
+├── docs/
+│   ├── assets/voice-flow-preview.png
+│   ├── DEMO_SCRIPT_60_90S.md    # Concise 60-90s engineering demo script
+│   ├── PRODUCTION_ROADMAP.md    # Planned production telco / UPI scaling notes
+│   └── AgentBharat_Pitch_Deck.pdf
+└── docker-compose.yml
+```
 
----
-
-## 📄 Documentation Links
-
-* 📑 **[Executive Pitch Deck (PDF)](docs/AgentBharat_Pitch_Deck.pdf)**
-* 📑 **[Production Roadmap & Telco Architecture](docs/PRODUCTION_ROADMAP.md)**
-* 📑 **[Full Hackathon Submission Sheet](docs/SUBMISSION.md)**
-* 🎬 **Demo Video:** `https://youtu.be/rXz9owK8M8M` (2m 57s)
+*(Note: Early hackathon context and macro market estimates appear in [`docs/AgentBharat_Pitch_Deck.pdf`](docs/AgentBharat_Pitch_Deck.pdf) and [`docs/PRODUCTION_ROADMAP.md`](docs/PRODUCTION_ROADMAP.md) `[verify]`.)*

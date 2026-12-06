@@ -539,7 +539,7 @@ def extract_and_compile(req: ExtractCompileRequest):
     extracted = extract_pillars_from_chat(msg_dicts, req.language_name)
 
     existing = compiled_agents.get(req.agent_id) if req.agent_id else None
-    agent_id = req.agent_id if existing else f"agent-{uuid.uuid4().hex[:8]}"
+    agent_id: str = req.agent_id if (req.agent_id and existing) else f"agent-{uuid.uuid4().hex[:8]}"
 
     floor_price = float(extracted.get("floor_price") or (existing["floor_price"] if existing else 0))
     business_name = extracted.get("business_name") or (existing["business_name"] if existing else "My Bharat Business")
@@ -764,12 +764,16 @@ def serve_twilio_audio(clip_id: str):
     return Response(content=raw_bytes, media_type=mime)
 
 
+def _get_agent_or_demo(agent_id: str) -> Dict[str, Any]:
+    return compiled_agents.get(agent_id) or compiled_agents.get("agent-demo-hi") or seed_hindi_real_estate_demo()
+
+
 @app.post("/api/twilio/voice")
 async def twilio_voice_webhook(agent_id: str = Query("agent-demo-hi"), CallSid: str = Form("default")):
     """Twilio webhook when mobile answers — speaks Hindi/Telugu greeting and listens for speech."""
-    agent = compiled_agents.get(agent_id) or compiled_agents.get("agent-demo-hi")
+    agent = _get_agent_or_demo(agent_id)
     base_url = os.getenv("PUBLIC_WEBHOOK_URL", "").rstrip("/")
-    lang_code = agent["language_code"] if agent else "hi-IN"
+    lang_code = agent["language_code"]
 
     messages = [
         {"role": "system", "content": agent["system_prompt"]},
@@ -802,9 +806,9 @@ async def twilio_gather_webhook(
     SpeechResult: str = Form(""),
 ):
     """Twilio webhook when caller finishes speaking on their mobile phone."""
-    agent = compiled_agents.get(agent_id) or compiled_agents.get("agent-demo-hi")
+    agent = _get_agent_or_demo(agent_id)
     base_url = os.getenv("PUBLIC_WEBHOOK_URL", "").rstrip("/")
-    lang_code = agent["language_code"] if agent else "hi-IN"
+    lang_code = agent["language_code"]
 
     history = twilio_call_histories.setdefault(CallSid, [])
     if SpeechResult.strip():
